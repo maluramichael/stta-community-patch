@@ -26,6 +26,8 @@ Ablauf in der Exe (Nvidia-Adressen, 1.0 und 1.1 gleich gebaut):
 4. Callback `0x4018a0` (Nvidia): speichert jeden Wert der Reihe nach, bis die Zeilenzahl aus der Tabelle erreicht ist. Fehlende Zeilen werden also zu leeren Strings, nicht zu NULL. Das passt zum Bild "Text fehlt, aber kein Absturz".
 5. Getter `0x401720` / `0x401720` / `0x401730`: `return puffer[index]`, ohne Bereichsprüfung.
 
+Achtung beim Lesen von `btlog.log`: Die Zeile `[STLOCALE]:< Read [1055] lines from locale file` gibt die eingebaute Soll-Zahl aus der Sprachtabelle aus, nicht die Zahl der tatsächlich gelesenen Zeilen. Sie erscheint auch, wenn die Datei gar nicht geöffnet werden konnte.
+
 Welche Zeilen die Exe direkt mit konstantem Index abfragt (`push imm; call getter`, Rohsuche über `.text`, also auch Code, den Ghidra nicht als Funktion erkannt hat):
 
 | Stand | Indizes über 1001 |
@@ -96,6 +98,10 @@ Noch nicht erklärt:
 
 - **Einheitenbeschreibungen**: Die Insekten-Beschreibungen stehen in `localedata.eng` schon in den Zeilen 14 bis 29, also unterhalb von 1002. Entweder fragt der Nvidia-Stand dafür neue Zeilen ab 1002 an (berechneter Index, von der Rohsuche nicht erfasst), oder auf dem XP-Testrechner wurde `localedata.ger` geladen (Registry `CurrentLocale=ger`), die nur leere Zeilen enthält. Prüfen im Test (#3057): Registry-Wert auslesen, im Debugger den Index beim Aufruf des Getters beim Anzeigen einer Einheitenbeschreibung mitschreiben.
 - **Ladebildschirm**: nicht untersucht, vermutlich derselbe Mechanismus.
+
+## Weiter
+
+Testaufbau auf dem Testrechner (Windows 11), Registry-Werte und erste Laufergebnisse: [testaufbau.md](testaufbau.md). Was die Community schon weiß: [recherche.md](recherche.md).
 
 ## Reproduzieren
 
