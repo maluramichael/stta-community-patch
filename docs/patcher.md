@@ -80,7 +80,9 @@ XP-Testrechner: Windows XP SP3, Pentium 4 3,2 GHz, 2 GB RAM, GeForce 7800 GTX, `
 4. Im Spiel (Vollbild, ohne dgVoodoo): Hauptmenü, Optionsmenü mit allen Texten ([Bild](bilder/xp-optionen.png)), Trainingsauswahl, Briefing, Dropbay mit "Mission Briefing", "Strike Team", "Required Items", "Auto Select" ([Bild](bilder/xp-dropbay.png)), Trainingsmission "Physical Fitness" in 1280x1024, über eine Minute ohne Absturz ([Bild](bilder/xp-mission.png)). Klicks per xpctl trafen die Schaltflächen genau (Maus-Fix).
 5. Spiel per xpctl beendet. Der Patch bleibt auf dem XP-Testrechner installiert.
 
-Nicht geprüft auf dem XP-Testrechner: Einheitenbeschreibung (Tooltip erschien weder bei Hover noch bei Rechtsklick im Dropbay, auf dem Testrechner (Windows 11) bestätigt), Zeitmessung ohne `/usepmtimer` (der eigentliche XP-Absturz, nur mit des Auftraggebers OK, siehe [fix-zeitmessung.md](fix-zeitmessung.md)).
+6. Danach `/usepmtimer` aus `boot.ini` entfernt und neu gestartet: QPC jetzt 3,21 GHz (der Absturzfall), das Spiel startet mit der DLL ohne Absturz bis in die Menüs ([fix-zeitmessung.md](fix-zeitmessung.md)).
+
+Nicht geprüft auf dem XP-Testrechner: Einheitenbeschreibung (Tooltip erschien weder bei Hover noch bei Rechtsklick im Dropbay, auf dem Testrechner (Windows 11) bestätigt).
 
 ## Bauen
 

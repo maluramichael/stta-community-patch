@@ -42,4 +42,6 @@ Ohne Simulation (QPC 10 MHz) misst die DLL auf dem Testrechner (Windows 11) 3.39
 
 auf dem XP-Testrechner (XP SP3, Pentium 4 3,2 GHz) läuft die DLL seit Karte #3054 ([patcher.md](patcher.md#test-auf-XP-Testrechner-echtes-windows-xp)): "Zeitmessung ersetzt", QPC 3.579.545 Hz, Ergebnis 3.214.465.965 Hz. Dort steht aber noch `/usepmtimer` in `boot.ini`, die Original-Messung wäre damit auch nicht abgestürzt.
 
-Offen: Lauf auf dem XP-Testrechner ohne `/usepmtimer` (QPC dann vermutlich 3,2 GHz, also der eigentliche Absturzfall). Ändert die Boot-Konfiguration, nur mit des Auftraggebers OK.
+Danach auf Wunsch `/usepmtimer` aus der `boot.ini` vom XP-Testrechner entfernt (Stand wie `boot.ini.bak-20261120`, die Fassung mit Schalter liegt als `boot.ini.xpctl-bak` daneben) und neu gestartet. Jetzt der echte Absturzfall: `sttafix.log` meldet "QPC-Frequenz 3214510000 Hz, Ergebnis 3214503757 Hz". Die Frequenz liegt über 2³¹, die Original-Messung wäre an `div` gescheitert. Mit der DLL läuft das Spiel bis ins Hauptmenü, der Auftraggeber hat am Rechner das Optionsmenü mit allen Texten geöffnet. Der Workaround `/usepmtimer` ist damit überflüssig.
+
+Nicht gemacht: Gegenprobe ohne DLL auf dem XP-Testrechner (der Auftraggeber spielte gerade). Den Absturz ohne Fix belegt die Simulation oben.
