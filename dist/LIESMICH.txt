@@ -60,8 +60,9 @@ Die DLL schreibt beim Start sttafix.log in den Spielordner.
 Stand
 -----
 
-Getestet unter Windows 11 mit frischen Installationen von 1.0 und 1.1. Auf echter
-XP-Hardware noch nicht getestet. Die ergänzten Menütexte gibt es nur auf Englisch.
+Getestet unter Windows 11 mit frischen Installationen von 1.0 und 1.1 und unter
+Windows XP SP3 (Pentium 4, GeForce 7800 GTX) mit Nvidia-Patch. Die ergänzten
+Menütexte gibt es nur auf Englisch.
 
 Quelltext, Analyse und Fehlermeldungen: https://github.com/maluramichael/stta-community-patch
 Lizenz: MIT

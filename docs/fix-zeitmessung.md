@@ -40,4 +40,6 @@ Testrechner liefert 10 MHz als QPC-Frequenz, der Fehler tritt dort nicht auf. De
 
 Ohne Simulation (QPC 10 MHz) misst die DLL auf dem Testrechner (Windows 11) 3.393.649.802 Hz, wie das Original (`CPU Speed=3393MHZ` im `btlog.log`).
 
-Offen: Test auf echter XP-Hardware (XP-Testrechner). Die DLL ist seit Karte #3054 XP-tauglich gebaut (ohne C-Laufzeit, Subsystem 5.01, siehe [patcher.md](patcher.md#windows-xp)).
+auf dem XP-Testrechner (XP SP3, Pentium 4 3,2 GHz) läuft die DLL seit Karte #3054 ([patcher.md](patcher.md#test-auf-XP-Testrechner-echtes-windows-xp)): "Zeitmessung ersetzt", QPC 3.579.545 Hz, Ergebnis 3.214.465.965 Hz. Dort steht aber noch `/usepmtimer` in `boot.ini`, die Original-Messung wäre damit auch nicht abgestürzt.
+
+Offen: Lauf auf dem XP-Testrechner ohne `/usepmtimer` (QPC dann vermutlich 3,2 GHz, also der eigentliche Absturzfall). Ändert die Boot-Konfiguration, nur mit des Auftraggebers OK.
