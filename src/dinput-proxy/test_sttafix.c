@@ -1,6 +1,8 @@
-/* Test für cursor_map: ctest im Build-Ordner oder test_cursor_map.exe direkt. */
+/* Tests für cursor_map und locale_fill: ctest im Build-Ordner oder test_sttafix.exe direkt. */
 #include <stdio.h>
+#include <string.h>
 #include "cursor_map.h"
+#include "locale_fill.h"
 
 static int failures;
 

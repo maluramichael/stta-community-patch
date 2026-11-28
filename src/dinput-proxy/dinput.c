@@ -10,9 +10,14 @@
  *  2. Kein SetCursorPos: Das Spiel setzt den Windows-Cursor sonst ständig in die Fenstermitte.
  *  3. Maus und Tastatur nicht exklusiv (nur im Vordergrund), damit das Spiel Maus und Tastatur nicht
  *     komplett an sich reißt.
+ *  4. Fehlende Menütexte: Ab 1.1 liest die Exe Menütexte aus localedata.<sprache>, Zeile 1002 und höher
+ *     fehlen aber in der englischen CD-Datei. Der Locale-Getter wird ersetzt: Ist eine Zeile ab 1002
+ *     leer, kommt unser englischer Text (locale_eng_extra.txt). Steht in der Datei etwas, gilt die Datei.
  *
  * Gepatcht wird nur, wenn an allen Stellen die erwarteten Bytes stehen (bekannte Exe 1.1 oder Nvidia).
  * Sonst bleibt alles unverändert. Protokoll: sttafix.log im Spielordner.
+ *
+ * Mit STTAFIX_TEXT=0 bleibt der Text-Fix aus (Vergleichsbilder, Fehlersuche).
  *
  * Test-Modus (nur mit Umgebungsvariable STTAFIX_TEST=1): Steht in sttafix-input.txt im Spielordner
  * "x y" oder "x y klick", wird der Spielcursor auf x,y (Spielkoordinaten) gesetzt, bei "klick" mit
@@ -25,12 +30,14 @@
 #include <stdarg.h>
 #include <string.h>
 #include "cursor_map.h"
+#include "locale_fill.h"
 
 typedef HRESULT (WINAPI *DirectInputCreateEx_t)(HINSTANCE, DWORD, REFIID, LPVOID *, void *);
 typedef void (__cdecl *void_fn)(void);
 typedef int (__cdecl *int_fn)(void);
 typedef int *(__cdecl *dev_at_fn)(int);
 typedef HWND (__cdecl *hwnd_fn)(void);
+typedef int *(__cdecl *entry_fn)(void);
 
 struct exe_layout {
     const char *name;
@@ -43,13 +50,15 @@ struct exe_layout {
     DWORD mouse_coop_bg;    /* Operand von push 0xa (DISCL_NONEXCLUSIVE|DISCL_BACKGROUND) */
     DWORD kbd_coop;         /* Operand von push 0x15 (EXCLUSIVE|FOREGROUND|NOWINKEY) */
     DWORD iat_setcursorpos; /* Import-Slot user32!SetCursorPos */
+    DWORD locale_get;       /* const char *getter(int zeile): return aktueller_eintrag()->puffer[zeile] */
+    DWORD locale_entry;     /* aktueller Eintrag der Sprachtabelle {endung, name, zeilen, puffer} */
 };
 
 static const struct exe_layout layouts[] = {
     { "Nvidia-Patch 29.10.2001", 0x533664, 0x532e30, 0x5337f0, 0x5337a0, 0x533af0,
-      0x53326d, 0x533286, 0x533403, 0x55c218 },
+      0x53326d, 0x533286, 0x533403, 0x55c218, 0x401730, 0x4017d0 },
     { "Patch 1.1 21.11.2000",    0x535324, 0x533980, 0x5354b0, 0x535460, 0x532bb0,
-      0x533d9d, 0x533db6, 0x533f33, 0x55c228 },
+      0x533d9d, 0x533db6, 0x533f33, 0x55c228, 0x401720, 0x4017c0 },
 };
 
 /* BTINPUT-Gerät: Feldindizes (je 4 Byte), in 1.1 und Nvidia gleich */
@@ -62,6 +71,7 @@ static const struct exe_layout *layout;
 static void_fn orig_mouse_read;
 static char game_dir[MAX_PATH];
 static int test_mode;
+static int text_fix = 1;
 
 static void log_line(const char *fmt, ...)
 {
@@ -91,6 +101,14 @@ static void write_bytes(DWORD addr, const void *src, size_t n)
     memcpy((void *)addr, src, n);
     VirtualProtect((void *)addr, n, old, &old);
     FlushInstructionCache(GetCurrentProcess(), (void *)addr, n);
+}
+
+static const char *__cdecl locale_get_hook(int line)
+{
+    int *entry = ((entry_fn)layout->locale_entry)();
+    const char **lines = entry ? (const char **)entry[3] : NULL;
+    const char *loaded = (lines && line >= 0 && line < entry[2]) ? lines[line] : NULL;
+    return locale_fill(loaded, line);
 }
 
 static BOOL WINAPI no_set_cursor_pos(int x, int y)
@@ -169,15 +187,25 @@ static void install_patches(void)
     slash = strrchr(game_dir, '\\');
     if (slash) slash[1] = 0;
     test_mode = GetEnvironmentVariableA("STTAFIX_TEST", NULL, 0) > 0;
+    {
+        char v[8] = "";
+        GetEnvironmentVariableA("STTAFIX_TEXT", v, sizeof v);
+        text_fix = strcmp(v, "0") != 0;
+    }
     log_line("sttafix: geladen, Spielordner %s, Test-Modus %d", game_dir, test_mode);
 
     for (k = 0; k < sizeof layouts / sizeof layouts[0]; k++) {
         const struct exe_layout *l = &layouts[k];
-        unsigned char call[5];
+        unsigned char call[5], getter[16];
         DWORD rel = l->mouse_read - (l->read_call + 5);
+        DWORD rel_entry = l->locale_entry - (l->locale_get + 5);
+        static const unsigned char getter_tail[11] = { 0x8b, 0x40, 0x0c, 0x8b, 0x4c, 0x24, 0x04, 0x8b, 0x04, 0x88, 0xc3 };
         call[0] = 0xE8;
         memcpy(call + 1, &rel, 4);
-        if (bytes_at(l->read_call, call, 5) && bytes_at(l->mouse_coop_excl, &push5, 1) &&
+        getter[0] = 0xE8;
+        memcpy(getter + 1, &rel_entry, 4);
+        memcpy(getter + 5, getter_tail, sizeof getter_tail);
+        if (bytes_at(l->read_call, call, 5) && bytes_at(l->locale_get, getter, 16) && bytes_at(l->mouse_coop_excl, &push5, 1) &&
             bytes_at(l->mouse_coop_bg, &push_a, 1) && bytes_at(l->kbd_coop, &push15, 1) &&
             !IsBadReadPtr((void *)l->iat_setcursorpos, 4) &&
             *(FARPROC *)l->iat_setcursorpos == GetProcAddress(GetModuleHandleA("user32.dll"), "SetCursorPos")) {
@@ -203,9 +231,16 @@ static void install_patches(void)
         write_bytes(layout->kbd_coop, &coop_kbd, 1);
         write_bytes(layout->iat_setcursorpos, &stub, 4);
         write_bytes(layout->read_call, call, 5);
+        if (text_fix) {
+            unsigned char jmp[5];
+            DWORD rel_get = (DWORD)locale_get_hook - (layout->locale_get + 5);
+            jmp[0] = 0xE9;
+            memcpy(jmp + 1, &rel_get, 4);
+            write_bytes(layout->locale_get, jmp, 5);
+        }
     }
-    log_line("sttafix: %s erkannt, Maus-Fix aktiv (absoluter Cursor, kein SetCursorPos, nicht exklusiv)",
-             layout->name);
+    log_line("sttafix: %s erkannt, Maus-Fix aktiv (absoluter Cursor, kein SetCursorPos, nicht exklusiv), "
+             "Menütexte ab Zeile 1002 %s", layout->name, text_fix ? "ergänzt" : "nicht ergänzt (STTAFIX_TEXT=0)");
 }
 
 HRESULT WINAPI DirectInputCreateEx(HINSTANCE inst, DWORD version, REFIID iid, LPVOID *out, void *outer)
