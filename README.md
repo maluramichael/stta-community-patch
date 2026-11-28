@@ -12,4 +12,4 @@ Ziel: ein Patch, der alles enthält, was der Nvidia-Patch vom 29.10.2001 behebt,
 
 ## Stand
 
-Ausgangslage und bekannte Fakten: [docs/ausgangslage.md](docs/ausgangslage.md). Aufgaben: Projektboard.
+Ausgangslage und bekannte Fakten: [docs/ausgangslage.md](docs/ausgangslage.md). Dateien und Hashes aller Stände: [docs/dateien.md](docs/dateien.md). Was Patch 1.1 und der Nvidia-Patch ändern, und warum Texte fehlen: [docs/patches.md](docs/patches.md). Analysewerkzeuge in `tools/` (Test: `uv run tools/test_tools.py`). Aufgaben: Projektboard.
