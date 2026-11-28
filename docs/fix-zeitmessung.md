@@ -42,4 +42,6 @@ Ohne Simulation (QPC 10 MHz) misst die DLL auf Beast 3.393.649.802 Hz, wie das O
 
 Auf usagi (XP SP3, Pentium 4 3,2 GHz) läuft die DLL seit Karte #3054 ([patcher.md](patcher.md#test-auf-usagi-echtes-windows-xp)): "Zeitmessung ersetzt", QPC 3.579.545 Hz, Ergebnis 3.214.465.965 Hz. Dort steht aber noch `/usepmtimer` in `boot.ini`, die Original-Messung wäre damit auch nicht abgestürzt.
 
-Offen: Lauf auf usagi ohne `/usepmtimer` (QPC dann vermutlich 3,2 GHz, also der eigentliche Absturzfall). Ändert die Boot-Konfiguration, nur mit Michaels OK.
+Danach auf Michaels Wunsch `/usepmtimer` aus der `boot.ini` von usagi entfernt (Stand wie `boot.ini.bak-20261120`, die Fassung mit Schalter liegt als `boot.ini.xpctl-bak` daneben) und neu gestartet. Jetzt der echte Absturzfall: `sttafix.log` meldet "QPC-Frequenz 3214510000 Hz, Ergebnis 3214503757 Hz". Die Frequenz liegt über 2³¹, die Original-Messung wäre an `div` gescheitert. Mit der DLL läuft das Spiel bis ins Hauptmenü, Michael hat am Rechner das Optionsmenü mit allen Texten geöffnet. Der Workaround `/usepmtimer` ist damit überflüssig.
+
+Nicht gemacht: Gegenprobe ohne DLL auf usagi (Michael spielte gerade). Den Absturz ohne Fix belegt die Simulation oben.

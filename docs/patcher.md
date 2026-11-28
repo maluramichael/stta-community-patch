@@ -80,7 +80,9 @@ usagi: Windows XP SP3, Pentium 4 3,2 GHz, 2 GB RAM, GeForce 7800 GTX, `boot.ini`
 4. Im Spiel (Vollbild, ohne dgVoodoo): Hauptmenü, Optionsmenü mit allen Texten ([Bild](bilder/usagi-optionen.png)), Trainingsauswahl, Briefing, Dropbay mit "Mission Briefing", "Strike Team", "Required Items", "Auto Select" ([Bild](bilder/usagi-dropbay.png)), Trainingsmission "Physical Fitness" in 1280x1024, über eine Minute ohne Absturz ([Bild](bilder/usagi-mission.png)). Klicks per xpctl trafen die Schaltflächen genau (Maus-Fix).
 5. Spiel per xpctl beendet. Der Patch bleibt auf usagi installiert.
 
-Nicht geprüft auf usagi: Einheitenbeschreibung (Tooltip erschien weder bei Hover noch bei Rechtsklick im Dropbay, auf Beast bestätigt), Zeitmessung ohne `/usepmtimer` (der eigentliche XP-Absturz, nur mit Michaels OK, siehe [fix-zeitmessung.md](fix-zeitmessung.md)).
+6. Danach `/usepmtimer` aus `boot.ini` entfernt und neu gestartet: QPC jetzt 3,21 GHz (der Absturzfall), das Spiel startet mit der DLL ohne Absturz bis in die Menüs ([fix-zeitmessung.md](fix-zeitmessung.md)).
+
+Nicht geprüft auf usagi: Einheitenbeschreibung (Tooltip erschien weder bei Hover noch bei Rechtsklick im Dropbay, auf Beast bestätigt).
 
 ## Bauen
 
