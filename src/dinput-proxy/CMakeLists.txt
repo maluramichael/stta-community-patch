@@ -20,5 +20,5 @@ set_property(TARGET dinput PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")
 target_link_options(dinput PRIVATE /BASE:0x63000000)
 
 enable_testing()
-add_executable(test_cursor_map test_cursor_map.c)
-add_test(NAME cursor_map COMMAND test_cursor_map)
+add_executable(test_sttafix test_sttafix.c)
+add_test(NAME sttafix COMMAND test_sttafix)

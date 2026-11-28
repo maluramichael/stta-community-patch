@@ -6,7 +6,7 @@ Goal: everything the official Nvidia patch (29 Oct 2001) fixes, plus the menu te
 
 This repository contains no game files. You need your own copy of the game and the official patches. What we ship is code that patches the game in memory (proxy DLL) and, later, data files we write ourselves.
 
-> Status: research done, first fix (mouse) working. Not yet a release for players.
+> Status: the missing menu texts and the mouse are fixed in one drop-in `dinput.dll` for patch 1.1 and the Nvidia patch (tested on Windows 11 with dgVoodoo2). No binary release yet, build it from source (see below).
 
 ## What we found
 
@@ -26,7 +26,16 @@ Proof in the running game: adding placeholder lines `line1002=#1002` … `line11
 
 Patch 1.1 shows the same empty options menu ([screenshot](docs/bilder/v11-optionen-ohne-text.png)), so this is not a bug of the Nvidia patch alone.
 
-Next step: write a complete `localedata.eng` with 1104 lines. Many of the missing strings can be recovered from the 1.0 and 1.1 executables, which still contain them as literals at the corresponding code locations.
+**Fixed.** We recovered the English text of every line the executables ask for (1004 to 1077) from the older executables, which still pass the same strings as literals at the corresponding code locations (`tools/recover_strings.py`, list in [`locale_eng_extra.txt`](src/dinput-proxy/locale_eng_extra.txt)). Our `dinput.dll` returns these texts whenever a line from 1002 on is empty. Your `localedata.eng` is not modified, and if it does contain text, the file wins.
+
+| Screen (Nvidia patch) | without fix | with fix |
+|---|---|---|
+| Options | ![](docs/bilder/nvidia-optionen-ohne-text.png) | ![](docs/bilder/nvidia-optionen-mit-fix.png) |
+| Unit description (Trooper Profile) | ![](docs/bilder/nvidia-trooper-profil-ohne-text.png) | ![](docs/bilder/nvidia-trooper-profil-mit-fix.png) |
+| Loading screen | ![](docs/bilder/nvidia-laden-ohne-text.png) | ![](docs/bilder/nvidia-laden-mit-fix.png) |
+| Mission briefing | ![](docs/bilder/nvidia-briefing-ohne-text.png) | ![](docs/bilder/nvidia-briefing-mit-fix.png) |
+
+More screens and how each line was identified: [`docs/fix-menuetexte.md`](docs/fix-menuetexte.md) (German).
 
 ### 2. Both official patches are full recompiles
 
@@ -49,9 +58,16 @@ The game builds its own cursor from raw DirectInput deltas and, if pointer accel
 - Without the original setup program, the D3D driver selection is missing from the registry. The game then tries to start `Setup.exe`, which Windows only runs elevated because of its name, and shows "Reinstall Required".
 - The primary display is stored with a private placeholder GUID `{246C510F-1813-11D3-A1CE-000001219738}`, not `GUID_NULL`. A wrong value makes `D3D.dll` fail silently and crash on cleanup.
 
-## Mouse fix: `dinput.dll`
+## The fix: `dinput.dll`
 
-A proxy for `DINPUT.dll`. The game imports only `DirectInputCreateEx` from it. Our DLL forwards that call to the system DLL and patches four places in memory when it loads. It only patches if the expected bytes are found (patch 1.1 or Nvidia patch executable). With any other executable it changes nothing. It writes what it did to `sttafix.log` in the game folder.
+A proxy for `DINPUT.dll`. The game imports only `DirectInputCreateEx` from it. Our DLL forwards that call to the system DLL and patches the executable in memory when it loads:
+
+- the locale getter, to fill the missing menu texts,
+- the mouse read routine, so the game cursor follows the Windows cursor,
+- the `SetCursorPos` import, so the game stops warping the cursor,
+- the DirectInput cooperative levels of mouse and keyboard (non-exclusive, foreground only).
+
+It only patches if the expected bytes are found (patch 1.1 or Nvidia patch executable). With any other executable it changes nothing. It writes what it did to `sttafix.log` in the game folder. Set `STTAFIX_TEXT=0` to switch the text fix off for comparison.
 
 Build (Visual Studio 2022, 32-bit):
 
@@ -77,8 +93,9 @@ See [`docs/testaufbau.md`](docs/testaufbau.md) (German) for the full setup: buil
 | `docs/dateien.md` | SHA256 of every relevant file of 1.0, 1.1 and the Nvidia patch |
 | `docs/patches.md` | what patch 1.1 and the Nvidia patch change, with addresses |
 | `docs/testaufbau.md` | test setup on Windows 11, results, mouse fix details |
+| `docs/fix-menuetexte.md` | text fix: how each missing line was identified, before/after screenshots |
 | `docs/recherche.md` | what the community already knows: projects, fixes, localized versions |
-| `src/dinput-proxy/` | the mouse fix |
+| `src/dinput-proxy/` | the fix (`dinput.dll`) and the recovered texts |
 | `tools/` | analysis tools: Ghidra export script, function diff, PE report, locale call scanner, test scripts |
 
 ## Prior work and thanks
