@@ -1,0 +1,26 @@
+stta-community-patch
+Copyright 2026 Michael Malura (https://malura.de)
+
+This product includes software developed by Michael Malura.
+If you use or redistribute this code, keep this notice and credit
+Michael Malura.
+
+Third-party parts:
+
+- The setup includes dgVoodoo2 2.87.6 by Dege (https://dege.fw.hu/),
+  DDraw.dll and D3DImm.dll unmodified. dgVoodoo2 stays under its own
+  license and is not covered by this project's license.
+  dist/dgVoodoo.conf is dgVoodoo2's default configuration with changes
+  for this game.
+- The delta format follows the bsdiff method by Colin Percival. The code
+  that applies the deltas is our own; tools/make_patch.py uses the
+  bsdiff4 Python package to create them.
+
+Game data and trademarks belong to their respective owners and are not
+covered by this license. This includes the English texts in
+src/dinput-proxy/locale_eng_extra.txt, which were recovered from the
+game's executables, and the deltas in the release packages, which are
+derived from the original game files and the official patches.
+Starship Troopers and Terran Ascendancy are trademarks of their
+respective owners. This project is not affiliated with Blue Tongue,
+Hasbro, Atari or Sony Pictures.
