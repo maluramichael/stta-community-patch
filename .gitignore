@@ -1,0 +1,7 @@
+work/
+*.iso
+*.exe
+*.dll
+*.gpr
+*.rep/
+__pycache__/
