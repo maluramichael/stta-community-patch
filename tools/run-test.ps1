@@ -8,7 +8,8 @@ param(
     [string] $Shots = '8,15,25',      # Sekunden nach Start, kommagetrennt (pwsh -File kennt keine Arrays)
     [string] $OutDir = "$HOME\.claude\screenshots\stta-community-patch",
     [string] $GameArgs = '',          # Kommandozeile fürs Spiel, z. B. 'debuglog'
-    [switch] $KeepRunning             # Spiel am Ende nicht beenden
+    [switch] $KeepRunning,            # Spiel am Ende nicht beenden
+    [switch] $TestInput               # STTAFIX_TEST=1 setzen: Proxy-DLL nimmt Cursor/Klick aus sttafix-input.txt
 )
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
@@ -25,6 +26,18 @@ public static class Win {
   [DllImport("user32.dll")] public static extern int GetDlgItemText(IntPtr h, int id, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] public struct SI {
+    public int cb; public string r, desk, title; public int x, y, xs, ys, xc, yc, fill, flags; public short show, r2;
+    public IntPtr r3, hin, hout, herr; }
+  [StructLayout(LayoutKind.Sequential)] public struct PI { public IntPtr hp, ht; public int pid, tid; }
+  [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
+  public static extern bool CreateProcessA(string app, string cmd, IntPtr pa, IntPtr ta, bool inh, int flags,
+    IntPtr env, string dir, ref SI si, out PI pi);
+  // Startet ohne Aktivierung: das Spiel ruft ShowWindow(SW_SHOWDEFAULT), das nimmt wShowWindow aus STARTUPINFO
+  public static int StartNoActivate(string exe, string args, string dir) {
+    var si = new SI(); si.cb = Marshal.SizeOf(si); si.flags = 1; si.show = 4;  // STARTF_USESHOWWINDOW, SW_SHOWNOACTIVATE
+    PI pi; if (!CreateProcessA(exe, "\"" + exe + "\" " + args, IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, dir, ref si, out pi)) return -1;
+    return pi.pid; }
 }
 '@
 New-Item -ItemType Directory -Force $OutDir | Out-Null
@@ -69,10 +82,11 @@ function Save-GameWindow([int] $procId, [string] $path) {
 
 $log = Join-Path $Dir 'btlog.log'
 if (Test-Path $log) { Remove-Item $log -Force }
-$sp = @{ FilePath = (Join-Path $Dir 'StarshipTroopers.exe'); WorkingDirectory = $Dir; PassThru = $true }
-if ($GameArgs) { $sp.ArgumentList = $GameArgs }
+if ($TestInput) { $env:STTAFIX_TEST = '1' } else { Remove-Item Env:STTAFIX_TEST -ErrorAction SilentlyContinue }
 $start = Get-Date
-$p = Start-Process @sp
+$gamePid = [Win]::StartNoActivate((Join-Path $Dir 'StarshipTroopers.exe'), $GameArgs, $Dir)
+if ($gamePid -lt 0) { 'Start fehlgeschlagen'; exit 1 }
+$p = Get-Process -Id $gamePid
 $times = $Shots -split ',' | ForEach-Object { [int]$_ }
 $end = ($times | Measure-Object -Maximum).Maximum
 $next = 0

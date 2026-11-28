@@ -88,7 +88,11 @@ Vermutung, nicht verifiziert: Der Fix für die Access Violation in `SPPD_RenderF
 
 Byte-gleich mit Patch 1.1, keine Änderung.
 
-## Warum mit dem Nvidia-Patch Texte fehlen (erste Vermutung)
+## Warum mit dem Nvidia-Patch Texte fehlen
+
+**Am 28.11.2026 im laufenden Spiel bestätigt:** Mit `localedata.eng` plus Platzhaltern `line1002=#1002` bis `line1103=#1103` erscheinen im Optionsmenü genau an den leeren Stellen diese Nummern ([Bild](bilder/nvidia-optionen-platzhalter-zeilen.png), ohne Platzhalter: [Bild](bilder/nvidia-optionen-ohne-text.png)). Details in [testaufbau.md](testaufbau.md).
+
+Ursprüngliche Herleitung aus dem Code:
 
 Sehr wahrscheinlich, durch den Code belegt: Optionsmenü und weitere Menütexte kommen ab 1.1 aus den Zeilen 1002 bis 1103 von `localedata.eng`. Die CD-Datei endet bei `line1001`, keiner der Patches liefert eine neue Datei. Die fehlenden Zeilen werden als leere Strings geladen und als leerer Text gezeichnet. Mit 1.1 tritt das genauso auf, ist auf usagi nur nicht aufgefallen, weil 1.1 vorher im Menü abstürzt.
 

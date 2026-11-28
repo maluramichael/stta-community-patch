@@ -63,6 +63,6 @@ Unbekannt geblieben: ein Paket "STT_UK_11_nVidia" (einmal im Blog erwähnt).
 
 ## Was daraus folgt
 
-1. Text-Fix: `localedata.eng` mit 1104 Zeilen selbst bauen. Quellen: Literale der 1.0- und 1.1-Exe an den Stellen, wo später `getter(n)` steht, plus vorhandene Zeilen der CD-Datei. Abgleich mit der deutschen CD, falls Michael sie beschaffen kann.
+1. Text-Fix: `localedata.eng` mit 1104 Zeilen selbst bauen. Quellen: Literale der 1.0- und 1.1-Exe an den Stellen, wo später `getter(n)` steht, plus vorhandene Zeilen der CD-Datei. Abgleich mit der deutschen CD, falls jemand sie beisteuern kann.
 2. Maus-Fix als Proxy-DLL (absoluter Cursor statt Rohdeltas, kein `SetCursorPos`, nicht exklusiv), siehe [testaufbau.md](testaufbau.md).
 3. Kontakt zur OpenJPOG/OpenBarnyard-Community (Discord, Ghidra-Server) für Engine-Wissen.

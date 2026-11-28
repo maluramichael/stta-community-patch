@@ -40,17 +40,33 @@ STTA ist ein 32-Bit-Programm ohne Manifest. Windows virtualisiert seine Schreibz
 
 | Frage | Ergebnis |
 |---|---|
-| Startet 1.1? | Ja, mit dgVoodoo2 im Fenster bis ins Hauptmenü ("Ver: 1.1"), nach den Korrekturen oben. Nativ ohne dgVoodoo nicht weiter getestet: Das Spiel geht dann in exklusives Vollbild und blockiert den Desktop, während Michael an Beast arbeitet. |
-| Startet Nvidia? | Ja, ebenso bis ins Hauptmenü. Bilder: [1.1](bilder/beast-v11-dgvoodoo-hauptmenue.png), [Nvidia](bilder/beast-nvidia-dgvoodoo-hauptmenue.png). |
+| Startet 1.1? | Ja, mit dgVoodoo2 im Fenster bis ins Hauptmenü ("Ver: 1.1"), nach den Korrekturen oben. [Bild](bilder/beast-v11-dgvoodoo-hauptmenue.png) |
+| Startet Nvidia? | Ja, ebenso. [Bild](bilder/beast-nvidia-dgvoodoo-hauptmenue.png) |
+| Nativ ohne dgVoodoo? | Nein, unter Windows 11 scheitert die D3D-Initialisierung: Die D3D.dll findet den eingestellten Anzeigemodus nicht in der Liste, die DirectDraw meldet (`0x10004b30` vergleicht Breite, Höhe, Farbtiefe; getestet 1024x768x32 und 640x480x32). Folge: "Reinstall Required". |
 | Divisionsüberlauf c0000095? | Nein. QPC-Frequenz auf Beast ist 10.000.000 Hz (Windows 10/11 Standard), das Spiel misst "CPU Speed=3393MHZ" und läuft weiter. Der Fehler tritt nur auf, wenn QPC den TSC-Takt liefert (XP auf usagi ohne `/usepmtimer`). |
-| Absturz im Menü mit 1.1? | Hauptmenü ohne Absturz. Untermenüs nicht erreicht (siehe Maus). |
-| Fehlende Texte mit Nvidia? | Noch nicht im Bild belegt, Untermenüs nicht erreicht. |
+| Absturz im Menü mit 1.1? | Auf Beast nicht nachstellbar: Mit dgVoodoo laufen Hauptmenü und Optionsmenü ohne Absturz, nativ startet die D3D-Ausgabe gar nicht (siehe oben). Der Absturz in `SPPD_RenderFVFPolygonPhysical` hängt am alten Treiber unter XP (usagi, GeForce 7800 GTX). |
+| Fehlende Texte? | **Ja, mit 1.1 und mit Nvidia**, im Optionsmenü fehlen alle Beschriftungen: [Nvidia](bilder/nvidia-optionen-ohne-text.png), [1.1](bilder/v11-optionen-ohne-text.png). |
+| Ursache bestätigt? | **Ja.** Gegenprobe: `localedata.eng` um `line1002=#1002` bis `line1103=#1103` ergänzt. Im Optionsmenü erscheinen genau an den leeren Stellen diese Nummern ([Bild](bilder/nvidia-optionen-platzhalter-zeilen.png)): Überschriften `1008` (Grafik) und `1016` (Sound), Einstellungen `#1009`, `#1010`, `#1012` bis `#1015`, `#1017`, `#1020`, `#1021` bis `#1023`, Werte `#1011`, `#1018`, `#1025`, `#1026`. |
 
-## Maus: das eigentliche Hindernis
+## Maus-Fix (Proxy-DLL)
 
-- Das Spiel liest die Maus per DirectInput als Rohbewegung und baut daraus einen eigenen Cursor (Nvidia `0x532e30`, Felder `0xa3`/`0xa4` der BTINPUT-Gerätestruktur, Bereich `0xab`..`0xae`). Ist in Windows "Zeigerbeschleunigung" an, vervielfacht es die Deltas zusätzlich mit 2 oder 4. Auf einer heutigen Maus mit hoher DPI bewegt 1 Pixel den Spielcursor um Hunderte Pixel. Unbedienbar.
-- Im exklusiven Modus (Standard) holt es sich Maus und Tastatur komplett. Im Fenster ließ es sich nur über den Task-Manager beenden.
-- Mit `nonexclusive` setzt das Spiel den Windows-Cursor selbst immer wieder in die Fenstermitte (`SetCursorPos` in `0x533660`) und kapert so die Maus auch außerhalb des Fensters.
-- Prototyp eines Fixes: `tools/frida/mouse-absolute.js` setzt nach jedem Lesen den Spielcursor auf die Position des Windows-Cursors im Fenster und kann für Tests Position und Klick aus `work/mouse-control.txt` übernehmen. Erster Versuch: Die Steuerung kommt an (Cursor bewegt sich, Klick wird ausgelöst), aber das Leeren der Steuerdatei per Frida `File.writeAllText` hat nicht funktioniert, der Klick wurde wiederholt. Für einen brauchbaren Test muss zusätzlich `SetCursorPos` in `0x533660` stillgelegt werden.
+Das Spiel war im Fenster unbedienbar:
 
-Für den Community-Patch heißt das: Ohne Maus-Fix (absoluter Cursor, kein `SetCursorPos`, nicht exklusiv) ist das Spiel auf heutigen Rechnern im Fenster kaum spielbar. Der Fix gehört in die Proxy-DLL.
+- Es liest die Maus per DirectInput als Rohbewegung und baut daraus einen eigenen Cursor (Nvidia `0x532e30`, Felder `0xa3`/`0xa4` der BTINPUT-Gerätestruktur, Bereich `0xab`..`0xae`). Ist in Windows "Zeigerbeschleunigung" an, vervielfacht es die Deltas zusätzlich mit 2 oder 4. Auf einer heutigen Maus mit hoher DPI bewegt 1 Pixel den Spielcursor um Hunderte Pixel.
+- Im exklusiven Modus (Standard) holt es sich Maus und Tastatur komplett.
+- Mit `nonexclusive` setzt es den Windows-Cursor ständig in die Fenstermitte (`SetCursorPos` in `0x533660`).
+
+Fix: `src/dinput-proxy` baut eine `dinput.dll` für den Spielordner. Die Exe importiert aus `DINPUT.dll` nur `DirectInputCreateEx`, die Proxy-DLL reicht das an die System-DLL weiter und patcht beim Laden im Speicher (nur wenn alle erwarteten Bytes stimmen, sonst nichts):
+
+| Stelle | Nvidia | 1.1 | Änderung |
+|---|---|---|---|
+| Aufruf der Maus-Leseroutine | `0x533664` → `0x532e30` | `0x535324` → `0x533980` | Umleitung auf eine Hülle, die danach den Spielcursor auf die Windows-Cursorposition im Fenster setzt |
+| Import `user32!SetCursorPos` | `0x55c218` | `0x55c228` | Attrappe, die nichts tut |
+| Maus `SetCooperativeLevel` | `0x53326d` (5), `0x533286` (0xA) | `0x533d9d`, `0x533db6` | 6 = nicht exklusiv, nur im Vordergrund |
+| Tastatur `SetCooperativeLevel` | `0x533403` (0x15) | `0x533f33` | 0x16 = nicht exklusiv, Vordergrund, ohne Windows-Taste |
+
+Geprüft am 28.11.2026 auf Beast: Die DLL erkennt beide Exes (`sttafix.log`), das Spiel kapert Maus und Cursor nicht mehr, und per Frida gelesen folgt der Spielcursor dem Windows-Cursor (Windows-Cursor bei x=276 im 656 Pixel breiten Fenster, Spielcursor bei 269 von 640). Test der Abbildung: `ctest --test-dir build/dinput -C Release`.
+
+Für automatische Tests ohne echte Maus: Mit `STTAFIX_TEST=1` übernimmt die DLL Cursor und Klick aus `sttafix-input.txt` im Spielordner (`x y` oder `x y klick`, Spielkoordinaten 640x480). `tools/run-test.ps1 -TestInput` setzt die Variable. So entstanden die Bilder oben.
+
+Offen: Das Spielfenster holt sich beim Start den Vordergrund, obwohl es mit `SW_SHOWNOACTIVATE` gestartet wird (dgVoodoo oder das Spiel aktivieren es selbst).
