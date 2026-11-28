@@ -5,3 +5,4 @@ work/
 *.gpr
 *.rep/
 __pycache__/
+build/

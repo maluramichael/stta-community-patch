@@ -1,15 +1,90 @@
 # STTA Community Patch
 
-Inoffizieller Patch für Starship Troopers: Terran Ascendancy (Blue Tongue / Hasbro Interactive, 2000), englische Fassung.
+An unofficial community patch for **Starship Troopers: Terran Ascendancy** (Blue Tongue Software / Hasbro Interactive, 2000), English PC version.
 
-Ziel: ein Patch, der alles enthält, was der Nvidia-Patch vom 29.10.2001 behebt, und dazu die Texte wieder anzeigt, die mit dem Nvidia-Patch fehlen (Optionsmenü, Einheitenbeschreibungen, Ladebildschirm). Zielsysteme: Windows XP (XP-Testrechner, Pentium 4, GeForce 7800 GTX) und aktuelle Windows-Versionen.
+Goal: everything the official Nvidia patch (29 Oct 2001) fixes, plus the menu texts that have been missing since patch 1.1, plus fixes that make the game usable on current Windows. Target systems: Windows XP era hardware and Windows 10/11.
 
-## Regeln
+This repository contains no game files. You need your own copy of the game and the official patches. What we ship is code that patches the game in memory (proxy DLL) and, later, data files we write ourselves.
 
-- Keine Spieldateien im Repo: keine EXE, DLL, ISO oder Daten aus dem Spiel, auch keine gepatchten. Ausgeliefert wird ein Patcher (Byte-Patch gegen bekannte Hashes) oder eine Proxy-DLL.
-- Spieldateien liegen auf dem Server unter `\\<XP-Testrechner>\games\pc\Starship Troopers Terran Ascendancy (2000)\` (Mac/Linux: `/tank/games/pc/...`). Arbeitskopien und Ghidra-Projekte gehören nach `work/` (per `.gitignore` ausgeschlossen).
-- Erkenntnisse kommen nach `docs/`, mit Offsets, Hashes und Belegen.
+> Status: research done, first fix (mouse) working. Not yet a release for players.
 
-## Stand
+## What we found
 
-Ausgangslage und bekannte Fakten: [docs/ausgangslage.md](docs/ausgangslage.md). Dateien und Hashes aller Stände: [docs/dateien.md](docs/dateien.md). Was Patch 1.1 und der Nvidia-Patch ändern, und warum Texte fehlen: [docs/patches.md](docs/patches.md). Analysewerkzeuge in `tools/` (Test: `uv run tools/test_tools.py`). Aufgaben: Projektboard.
+All claims below are backed by disassembly (Ghidra), runtime instrumentation (Frida) and screenshots. Details, addresses and hashes are in [`docs/`](docs) (German).
+
+### 1. The missing menu texts are caused by a too short `localedata.eng`
+
+Known symptom since 2001 (PCGamingWiki: "text in the options menu, unit description and in the loading screen may not be visible" with the Nvidia patch). The cause was unknown.
+
+From patch 1.1 on, the executable no longer contains the English menu strings. It reads them from `locale/localedata.eng` by line number, and it expects a fixed number of lines: 1002 in version 1.0, **1055 in 1.1, 1104 in the Nvidia patch**. The English CD ships a file with only 1002 lines (`line0` to `line1001`), and neither patch ships a new one. Every string at line 1002 or later is loaded as an empty string.
+
+Proof in the running game: adding placeholder lines `line1002=#1002` … `line1103=#1103` makes the numbers appear exactly where text was missing.
+
+| Options menu, Nvidia patch | Same, with placeholder lines 1002-1103 |
+|---|---|
+| ![options menu without text](docs/bilder/nvidia-optionen-ohne-text.png) | ![options menu with placeholder line numbers](docs/bilder/nvidia-optionen-platzhalter-zeilen.png) |
+
+Patch 1.1 shows the same empty options menu ([screenshot](docs/bilder/v11-optionen-ohne-text.png)), so this is not a bug of the Nvidia patch alone.
+
+Next step: write a complete `localedata.eng` with 1104 lines. Many of the missing strings can be recovered from the 1.0 and 1.1 executables, which still contain them as literals at the corresponding code locations.
+
+### 2. Both official patches are full recompiles
+
+Patch 1.1 and the Nvidia patch rebuilt `StarshipTroopers.exe` and `D3D.dll` completely (new timestamps, every function moved). Notable changes:
+
+- **Patch 1.1**: localization (language from the registry, per-language fonts, menu strings moved to `localedata`), input only from the system keyboard and mouse (fix for USB device crashes), a log file `btlog.log`.
+- **Nvidia patch, `D3D.dll`**: no forced `DDSCAPS_VIDEOMEMORY` on the primary and back buffers, no `DDSCAPS_3DDEVICE` on textures, bounds checks in the terrain visibility recursion. A terrain structure shared by exe and DLL grew by 4 bytes, so the Nvidia exe and the Nvidia DLL only work together.
+- The function named in the well-known 1.1 crash, `SPPD_RenderFVFPolygonPhysical`, is identical in all three versions.
+- The timing routine that overflows on fast CPUs (integer divide overflow `c0000095` when `QueryPerformanceFrequency` reports the TSC rate, e.g. on Windows XP with a Pentium 4 at 3.2 GHz) is unchanged in all versions.
+
+### 3. The mouse is unusable on modern PCs
+
+The game builds its own cursor from raw DirectInput deltas and, if pointer acceleration is enabled in Windows, multiplies them by 2 or 4. With a modern high-DPI mouse, one pixel of movement moves the game cursor by hundreds of pixels. It also grabs mouse and keyboard exclusively, and with the `nonexclusive` switch it keeps warping the Windows cursor to the window centre.
+
+**Fixed** by our proxy `dinput.dll` (see below): the game cursor follows the Windows cursor, no cursor warping, mouse and keyboard non-exclusive.
+
+### 4. Smaller bugs found along the way
+
+- An install folder whose last name contains a dot (e.g. `STTA v1.1`) breaks the game: it computes its working directory with `_splitpath`, treats `.1` as a file extension, ends up in the parent folder and aborts.
+- Without the original setup program, the D3D driver selection is missing from the registry. The game then tries to start `Setup.exe`, which Windows only runs elevated because of its name, and shows "Reinstall Required".
+- The primary display is stored with a private placeholder GUID `{246C510F-1813-11D3-A1CE-000001219738}`, not `GUID_NULL`. A wrong value makes `D3D.dll` fail silently and crash on cleanup.
+
+## Mouse fix: `dinput.dll`
+
+A proxy for `DINPUT.dll`. The game imports only `DirectInputCreateEx` from it. Our DLL forwards that call to the system DLL and patches four places in memory when it loads. It only patches if the expected bytes are found (patch 1.1 or Nvidia patch executable). With any other executable it changes nothing. It writes what it did to `sttafix.log` in the game folder.
+
+Build (Visual Studio 2022, 32-bit):
+
+```sh
+cmake -S src/dinput-proxy -B build/dinput -G "Visual Studio 17 2022" -A Win32
+cmake --build build/dinput --config Release
+ctest --test-dir build/dinput -C Release
+```
+
+Install: copy `build/dinput/Release/dinput.dll` next to `StarshipTroopers.exe`. Remove it to undo.
+
+Tested on Windows 11 with dgVoodoo2 2.87 in windowed mode. Not yet tested on Windows XP (needs the `v141_xp` toolset).
+
+## Running the game on Windows 10/11 for testing
+
+See [`docs/testaufbau.md`](docs/testaufbau.md) (German) for the full setup: building an install from the CD without the installer, dgVoodoo2 in windowed mode, the registry values the game needs (`tools/set-registry.ps1`, no admin rights required thanks to registry virtualization), startup switches (`debuglog`, `nomovies`, `nonexclusive`), and scripts to start the game and take screenshots of its window only.
+
+## Repository layout
+
+| Path | Content |
+|---|---|
+| `docs/ausgangslage.md` | starting point and the original problem report |
+| `docs/dateien.md` | SHA256 of every relevant file of 1.0, 1.1 and the Nvidia patch |
+| `docs/patches.md` | what patch 1.1 and the Nvidia patch change, with addresses |
+| `docs/testaufbau.md` | test setup on Windows 11, results, mouse fix details |
+| `docs/recherche.md` | what the community already knows: projects, fixes, localized versions |
+| `src/dinput-proxy/` | the mouse fix |
+| `tools/` | analysis tools: Ghidra export script, function diff, PE report, locale call scanner, test scripts |
+
+## Prior work and thanks
+
+As far as we could find, nobody has reverse engineered STTA before. Blue Tongue's later engine TOSHI is well researched by the [OpenJPOG](https://github.com/AdventureT/OpenJPOG), [OpenBarnyard](https://github.com/InfiniteC0re/OpenBarnyard) and [OpenToshi](https://github.com/AdventureT/OpenToshi) projects. The comment threads on [Murray Lorden's blog post](https://muzboz.blogspot.com/2015/06/starship-troopers-terran-ascendancy.html) collect years of player experience with this game.
+
+## License
+
+Our code and documentation: MIT, see [LICENSE](LICENSE). Starship Troopers and Terran Ascendancy are trademarks of their respective owners. This project is not affiliated with Blue Tongue, Hasbro, Atari or Sony Pictures.

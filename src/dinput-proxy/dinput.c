@@ -1,0 +1,236 @@
+/*
+ * STTA Community Patch: Proxy für DINPUT.dll (Starship Troopers: Terran Ascendancy).
+ *
+ * Die Exe importiert aus DINPUT.dll nur DirectInputCreateEx. Diese DLL liegt im Spielordner, reicht den
+ * Aufruf an die System-dinput.dll weiter und patcht beim Laden die Maus-Behandlung der Exe im Speicher:
+ *
+ *  1. Absoluter Cursor: Das Spiel baut seinen Cursor aus rohen DirectInput-Deltas (auf heutigen Mäusen
+ *     hunderte Pixel pro Pixel). Nach jedem Lesen der Maus setzen wir den Spielcursor auf die Position
+ *     des Windows-Cursors im Spielfenster.
+ *  2. Kein SetCursorPos: Das Spiel setzt den Windows-Cursor sonst ständig in die Fenstermitte.
+ *  3. Maus und Tastatur nicht exklusiv (nur im Vordergrund), damit das Spiel Maus und Tastatur nicht
+ *     komplett an sich reißt.
+ *
+ * Gepatcht wird nur, wenn an allen Stellen die erwarteten Bytes stehen (bekannte Exe 1.1 oder Nvidia).
+ * Sonst bleibt alles unverändert. Protokoll: sttafix.log im Spielordner.
+ *
+ * Test-Modus (nur mit Umgebungsvariable STTAFIX_TEST=1): Steht in sttafix-input.txt im Spielordner
+ * "x y" oder "x y klick", wird der Spielcursor auf x,y (Spielkoordinaten) gesetzt, bei "klick" mit
+ * einem Linksklick. Die Datei wird danach gelöscht. So lässt sich das Spiel testen, ohne die echte
+ * Maus anzufassen.
+ */
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <stdio.h>
+#include <stdarg.h>
+#include <string.h>
+#include "cursor_map.h"
+
+typedef HRESULT (WINAPI *DirectInputCreateEx_t)(HINSTANCE, DWORD, REFIID, LPVOID *, void *);
+typedef void (__cdecl *void_fn)(void);
+typedef int (__cdecl *int_fn)(void);
+typedef int *(__cdecl *dev_at_fn)(int);
+typedef HWND (__cdecl *hwnd_fn)(void);
+
+struct exe_layout {
+    const char *name;
+    DWORD read_call;        /* call <mouse_read> in der Update-Routine */
+    DWORD mouse_read;       /* liest DirectInput und rechnet den Spielcursor */
+    DWORD dev_count;        /* Anzahl BTINPUT-Geräte */
+    DWORD dev_at;           /* BTINPUT-Gerät i, Feld 0 = Typ (1 Maus, 2 Tastatur) */
+    DWORD game_hwnd;        /* liefert das Spielfenster */
+    DWORD mouse_coop_excl;  /* Operand von push 5   (DISCL_EXCLUSIVE|DISCL_FOREGROUND) */
+    DWORD mouse_coop_bg;    /* Operand von push 0xa (DISCL_NONEXCLUSIVE|DISCL_BACKGROUND) */
+    DWORD kbd_coop;         /* Operand von push 0x15 (EXCLUSIVE|FOREGROUND|NOWINKEY) */
+    DWORD iat_setcursorpos; /* Import-Slot user32!SetCursorPos */
+};
+
+static const struct exe_layout layouts[] = {
+    { "Nvidia-Patch 29.10.2001", 0x533664, 0x532e30, 0x5337f0, 0x5337a0, 0x533af0,
+      0x53326d, 0x533286, 0x533403, 0x55c218 },
+    { "Patch 1.1 21.11.2000",    0x535324, 0x533980, 0x5354b0, 0x535460, 0x532bb0,
+      0x533d9d, 0x533db6, 0x533f33, 0x55c228 },
+};
+
+/* BTINPUT-Gerät: Feldindizes (je 4 Byte), in 1.1 und Nvidia gleich */
+enum { F_BUTTONS = 0x9f, F_PRESSED = 0xa0, F_RELEASED = 0xa1, F_X = 0xa3, F_Y = 0xa4,
+       F_MIN_X = 0xab, F_MIN_Y = 0xac, F_W = 0xad, F_H = 0xae };
+
+static HMODULE real_dinput;
+static DirectInputCreateEx_t real_create;
+static const struct exe_layout *layout;
+static void_fn orig_mouse_read;
+static char game_dir[MAX_PATH];
+static int test_mode;
+
+static void log_line(const char *fmt, ...)
+{
+    char path[MAX_PATH];
+    FILE *f;
+    va_list ap;
+    _snprintf(path, sizeof path, "%ssttafix.log", game_dir);
+    path[sizeof path - 1] = 0;
+    f = fopen(path, "a");
+    if (!f) return;
+    va_start(ap, fmt);
+    vfprintf(f, fmt, ap);
+    va_end(ap);
+    fputc('\n', f);
+    fclose(f);
+}
+
+static int bytes_at(DWORD addr, const unsigned char *expect, size_t n)
+{
+    return !IsBadReadPtr((void *)addr, n) && memcmp((void *)addr, expect, n) == 0;
+}
+
+static void write_bytes(DWORD addr, const void *src, size_t n)
+{
+    DWORD old;
+    VirtualProtect((void *)addr, n, PAGE_EXECUTE_READWRITE, &old);
+    memcpy((void *)addr, src, n);
+    VirtualProtect((void *)addr, n, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), (void *)addr, n);
+}
+
+static BOOL WINAPI no_set_cursor_pos(int x, int y)
+{
+    (void)x; (void)y;
+    return TRUE;
+}
+
+static void apply_test_input(int *dev)
+{
+    static DWORD last_check;
+    static int release_next;
+    char path[MAX_PATH];
+    FILE *f;
+    int x, y;
+    char word[16] = "";
+    if (release_next) {
+        dev[F_BUTTONS] &= ~1;
+        dev[F_RELEASED] |= 1;
+        release_next = 0;
+    }
+    if (GetTickCount() - last_check < 100) return;
+    last_check = GetTickCount();
+    _snprintf(path, sizeof path, "%ssttafix-input.txt", game_dir);
+    path[sizeof path - 1] = 0;
+    f = fopen(path, "r");
+    if (!f) return;
+    if (fscanf(f, "%d %d %15s", &x, &y, word) >= 2) {
+        fclose(f);
+        DeleteFileA(path);
+        dev[F_X] = dev[F_MIN_X] + x;
+        dev[F_Y] = dev[F_MIN_Y] + y;
+        if (strcmp(word, "klick") == 0) {
+            dev[F_BUTTONS] |= 1;
+            dev[F_PRESSED] |= 1;
+            release_next = 1;
+        }
+        log_line("test: cursor %d,%d %s", x, y, word);
+        return;
+    }
+    fclose(f);
+    DeleteFileA(path);
+}
+
+static void __cdecl mouse_read_hook(void)
+{
+    static int test_cursor_set;
+    int i, n;
+    HWND hwnd;
+    POINT pt;
+    RECT rc;
+    orig_mouse_read();
+    n = ((int_fn)layout->dev_count)();
+    hwnd = ((hwnd_fn)layout->game_hwnd)();
+    for (i = 0; i < n; i++) {
+        int *dev = ((dev_at_fn)layout->dev_at)(i);
+        if (!dev || dev[0] != 1) continue;   /* nur die Maus */
+        if (test_mode) {
+            /* im Test-Modus bleibt der Cursor, wo die Testdatei ihn hinsetzt */
+            apply_test_input(dev);
+            continue;
+        }
+        if (!hwnd || !GetCursorPos(&pt) || !ScreenToClient(hwnd, &pt) || !GetClientRect(hwnd, &rc)) continue;
+        cursor_map(pt.x, pt.y, rc.right - rc.left, rc.bottom - rc.top,
+                   dev[F_MIN_X], dev[F_MIN_Y], dev[F_W], dev[F_H], &dev[F_X], &dev[F_Y]);
+    }
+    (void)test_cursor_set;
+}
+
+static void install_patches(void)
+{
+    static const unsigned char push5 = 0x05, push_a = 0x0a, push15 = 0x15;
+    size_t k;
+    char *slash;
+    GetModuleFileNameA(NULL, game_dir, sizeof game_dir);
+    slash = strrchr(game_dir, '\\');
+    if (slash) slash[1] = 0;
+    test_mode = GetEnvironmentVariableA("STTAFIX_TEST", NULL, 0) > 0;
+    log_line("sttafix: geladen, Spielordner %s, Test-Modus %d", game_dir, test_mode);
+
+    for (k = 0; k < sizeof layouts / sizeof layouts[0]; k++) {
+        const struct exe_layout *l = &layouts[k];
+        unsigned char call[5];
+        DWORD rel = l->mouse_read - (l->read_call + 5);
+        call[0] = 0xE8;
+        memcpy(call + 1, &rel, 4);
+        if (bytes_at(l->read_call, call, 5) && bytes_at(l->mouse_coop_excl, &push5, 1) &&
+            bytes_at(l->mouse_coop_bg, &push_a, 1) && bytes_at(l->kbd_coop, &push15, 1) &&
+            !IsBadReadPtr((void *)l->iat_setcursorpos, 4) &&
+            *(FARPROC *)l->iat_setcursorpos == GetProcAddress(GetModuleHandleA("user32.dll"), "SetCursorPos")) {
+            layout = l;
+            break;
+        }
+    }
+    if (!layout) {
+        log_line("sttafix: unbekannte Exe, keine Patches");
+        return;
+    }
+    {
+        unsigned char coop_mouse = 0x06;  /* DISCL_NONEXCLUSIVE|DISCL_FOREGROUND */
+        unsigned char coop_kbd = 0x16;    /* dazu DISCL_NOWINKEY */
+        unsigned char call[5];
+        DWORD rel = (DWORD)mouse_read_hook - (layout->read_call + 5);
+        void *stub = (void *)no_set_cursor_pos;
+        orig_mouse_read = (void_fn)layout->mouse_read;
+        call[0] = 0xE8;
+        memcpy(call + 1, &rel, 4);
+        write_bytes(layout->mouse_coop_excl, &coop_mouse, 1);
+        write_bytes(layout->mouse_coop_bg, &coop_mouse, 1);
+        write_bytes(layout->kbd_coop, &coop_kbd, 1);
+        write_bytes(layout->iat_setcursorpos, &stub, 4);
+        write_bytes(layout->read_call, call, 5);
+    }
+    log_line("sttafix: %s erkannt, Maus-Fix aktiv (absoluter Cursor, kein SetCursorPos, nicht exklusiv)",
+             layout->name);
+}
+
+HRESULT WINAPI DirectInputCreateEx(HINSTANCE inst, DWORD version, REFIID iid, LPVOID *out, void *outer)
+{
+    if (!real_create) {
+        char path[MAX_PATH];
+        UINT n = GetSystemDirectoryA(path, MAX_PATH);   /* 32-Bit-Prozess: SysWOW64 per Umleitung */
+        if (n == 0 || n > MAX_PATH - 12) return E_FAIL;
+        strcat(path, "\\dinput.dll");
+        real_dinput = LoadLibraryA(path);
+        if (real_dinput) real_create = (DirectInputCreateEx_t)GetProcAddress(real_dinput, "DirectInputCreateEx");
+        if (!real_create) {
+            log_line("sttafix: System-dinput.dll nicht gefunden (%s)", path);
+            return E_FAIL;
+        }
+    }
+    return real_create(inst, version, iid, out, outer);
+}
+
+BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
+{
+    (void)reserved;
+    if (reason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(inst);
+        install_patches();   /* nur Speicher schreiben, keine weiteren DLLs laden */
+    }
+    return TRUE;
+}

@@ -1,8 +1,8 @@
 # Ausgangslage (Stand 28.11.2026)
 
-## Dateien auf dem Server
+## Dateien im lokalen Spielarchiv
 
-`/tank/games/pc/Starship Troopers Terran Ascendancy (2000)/` (SMB: `\\<XP-Testrechner>\games\pc\...`):
+Ordner `Starship Troopers Terran Ascendancy (2000)/`:
 
 | Pfad | Inhalt |
 |---|---|

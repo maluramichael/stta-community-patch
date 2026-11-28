@@ -1,6 +1,6 @@
 # Dateien und Hashes (Stand 28.11.2026)
 
-Alle Hashes SHA256. Quelle: Server `/tank/games/pc/Starship Troopers Terran Ascendancy (2000)/`. Die 1.0-Dateien stammen aus den InstallShield-Archiven der CD (`data1.hdr`/`data1.cab`/`data2.cab`, entpackt mit unshield 1.5.1, Gruppe `Program Files`). Datum = Änderungsdatum der Datei auf dem Server bzw. im Cab, PE-Zeit = `TimeDateStamp` im PE-Header.
+Alle Hashes SHA256. Quelle: eigene Original-CD und die offiziellen Patch-Archive. Die 1.0-Dateien stammen aus den InstallShield-Archiven der CD (`data1.hdr`/`data1.cab`/`data2.cab`, entpackt mit unshield 1.5.1, Gruppe `Program Files`). Datum = Änderungsdatum der Datei im Archiv bzw. im Cab, PE-Zeit = `TimeDateStamp` im PE-Header.
 
 ## CD
 
