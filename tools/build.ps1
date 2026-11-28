@@ -1,0 +1,50 @@
+# Baut dinput.dll und sttapatch.exe (32 Bit, XP SP3), testet sie und schnürt das Paket build/sttafix-<version>.zip.
+#   pwsh tools/build.ps1 [-Version 0.1] [-Base10 <1.0-Installation>] [-Patch11 <Patch 1.1>] [-Nvidia <Nvidia-Patch>]
+# Ohne die Spieldateien (Base10, Patch11, Nvidia) entstehen nur die Binaries, kein Paket: Die Deltas brauchen
+# die Originale. Voraussetzung: Visual Studio 2022 mit C++ (Win32), CMake, uv.
+param(
+    [string]$Version = 'dev',
+    [string]$Base10 = 'D:\Games\stta\base10',
+    [string]$Patch11 = "$PSScriptRoot\..\work\v1.1",
+    [string]$Nvidia = "$PSScriptRoot\..\work\nvidia"
+)
+$ErrorActionPreference = 'Stop'
+$root = Resolve-Path "$PSScriptRoot\.."
+$build = Join-Path $root 'build'
+$pkg = Join-Path $build 'package'
+
+function Invoke-Step([string]$what, [scriptblock]$cmd) {
+    Write-Host "== $what"
+    & $cmd
+    if ($LASTEXITCODE -ne 0) { throw "$what fehlgeschlagen ($LASTEXITCODE)" }
+}
+
+$haveGame = (Test-Path "$Base10\StarshipTroopers.exe") -and (Test-Path "$Patch11\StarshipTroopers.exe") -and (Test-Path "$Nvidia\StarshipTroopers.exe")
+if (Test-Path $pkg) { Remove-Item -Recurse -Force $pkg }
+New-Item -ItemType Directory -Force "$pkg\data" | Out-Null
+if ($haveGame) {
+    # schreibt auch src/patcher/patch_table.h (Hashes), deshalb vor dem Build
+    Invoke-Step 'Deltas erzeugen' { uv run -q "$root\tools\make_patch.py" --base10 $Base10 --p11 $Patch11 --nv $Nvidia --out "$pkg\data" }
+}
+Invoke-Step 'CMake konfigurieren' { cmake -S "$root\src" -B "$build\src" -G 'Visual Studio 17 2022' -A Win32 }
+Invoke-Step 'Bauen' { cmake --build "$build\src" --config Release }
+Invoke-Step 'Tests' { ctest --test-dir "$build\src" -C Release --output-on-failure }
+$dll = "$build\src\dinput-proxy\Release\dinput.dll"
+$exe = "$build\src\patcher\Release\sttapatch.exe"
+Invoke-Step 'XP-Prüfung' { uv run -q "$root\tools\check_xp.py" $dll $exe }
+
+if (-not $haveGame) {
+    Write-Host "Spieldateien fehlen ($Base10, $Patch11, $Nvidia): nur Binaries gebaut, kein Paket."
+    exit 0
+}
+Copy-Item $exe $pkg
+Copy-Item $dll "$pkg\data"
+# Notepad unter XP: Umlaute nur sicher mit BOM, Zeilenenden CRLF
+foreach ($name in 'LIESMICH.txt', 'README.txt') {
+    $text = (Get-Content -Raw -Encoding utf8 "$root\dist\$name") -replace "`r?`n", "`r`n"
+    [IO.File]::WriteAllText("$pkg\$name", $text, [Text.UTF8Encoding]::new($true))
+}
+$zip = Join-Path $build "sttafix-$Version.zip"
+if (Test-Path $zip) { Remove-Item $zip }
+Compress-Archive -Path "$pkg\*" -DestinationPath $zip
+Write-Host "Paket: $zip ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"

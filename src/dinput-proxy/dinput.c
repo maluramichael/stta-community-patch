@@ -26,15 +26,16 @@
  * "x y" oder "x y klick", wird der Spielcursor auf x,y (Spielkoordinaten) gesetzt, bei "klick" mit
  * einem Linksklick. Die Datei wird danach gelöscht. So lässt sich das Spiel testen, ohne die echte
  * Maus anzufassen.
+ *
+ * Läuft ab Windows XP: keine C-Laufzeit (eigener Einsprungpunkt DllMain, nur kernel32/user32), siehe
+ * src/CMakeLists.txt und tools/check_xp.py.
  */
-#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <stdio.h>
 #include <stdarg.h>
-#include <string.h>
 #include "cursor_map.h"
 #include "locale_fill.h"
 #include "cpu_speed.h"
+#include "test_input.h"
 #include <intrin.h>
 
 typedef HRESULT (WINAPI *DirectInputCreateEx_t)(HINSTANCE, DWORD, REFIID, LPVOID *, void *);
@@ -90,32 +91,54 @@ static char game_dir[MAX_PATH];
 static int test_mode;
 static int text_fix = 1;
 
+static void mem_copy(void *dst, const void *src, size_t n)
+{
+    unsigned char *d = dst;
+    const unsigned char *s = src;
+    while (n--) *d++ = *s++;
+}
+
+/* Pfad im Spielordner, NULL wenn zu lang */
+static char *game_path(char *out, const char *name)
+{
+    if (lstrlenA(game_dir) + lstrlenA(name) >= MAX_PATH) return NULL;
+    lstrcpyA(out, game_dir);
+    lstrcatA(out, name);
+    return out;
+}
+
+/* wvsprintfA: kein %I64u, keine Gleitkommazahlen, höchstens 1024 Zeichen */
 static void log_line(const char *fmt, ...)
 {
-    char path[MAX_PATH];
-    FILE *f;
+    char path[MAX_PATH], line[1100];
+    HANDLE f;
+    DWORD n;
     va_list ap;
-    _snprintf(path, sizeof path, "%ssttafix.log", game_dir);
-    path[sizeof path - 1] = 0;
-    f = fopen(path, "a");
-    if (!f) return;
+    if (!game_path(path, "sttafix.log")) return;
     va_start(ap, fmt);
-    vfprintf(f, fmt, ap);
+    n = (DWORD)wvsprintfA(line, fmt, ap);
     va_end(ap);
-    fputc('\n', f);
-    fclose(f);
+    line[n++] = '\r';
+    line[n++] = '\n';
+    f = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    WriteFile(f, line, n, &n, NULL);
+    CloseHandle(f);
 }
 
 static int bytes_at(DWORD addr, const unsigned char *expect, size_t n)
 {
-    return !IsBadReadPtr((void *)addr, n) && memcmp((void *)addr, expect, n) == 0;
+    const unsigned char *p = (const unsigned char *)addr;
+    if (IsBadReadPtr(p, n)) return 0;
+    while (n--) if (*p++ != *expect++) return 0;
+    return 1;
 }
 
 static void write_bytes(DWORD addr, const void *src, size_t n)
 {
     DWORD old;
     VirtualProtect((void *)addr, n, PAGE_EXECUTE_READWRITE, &old);
-    memcpy((void *)addr, src, n);
+    mem_copy((void *)addr, src, n);
     VirtualProtect((void *)addr, n, old, &old);
     FlushInstructionCache(GetCurrentProcess(), (void *)addr, n);
 }
@@ -140,7 +163,8 @@ static unsigned int __cdecl cpu_speed_hook(void)
     QueryPerformanceCounter(&q1);
     t1 = __rdtsc();
     hz = cpu_speed_hz(t1 - t0, (u64)freq.QuadPart, (u64)(q1.QuadPart - q0.QuadPart));
-    log_line("sttafix: CPU-Takt gemessen: QPC-Frequenz %I64u Hz, Ergebnis %u Hz", (u64)freq.QuadPart, hz);
+    log_line("sttafix: CPU-Takt gemessen: QPC-Frequenz %lu Hz (oberes Wort %lu), Ergebnis %u Hz",
+             (DWORD)freq.LowPart, (DWORD)freq.HighPart, hz);
     return hz;
 }
 
@@ -154,10 +178,11 @@ static void apply_test_input(int *dev)
 {
     static DWORD last_check;
     static int release_next;
-    char path[MAX_PATH];
-    FILE *f;
+    char path[MAX_PATH], buf[64];
+    HANDLE f;
+    DWORD n = 0;
     int x, y;
-    char word[16] = "";
+    const char *word;
     if (release_next) {
         dev[F_BUTTONS] &= ~1;
         dev[F_RELEASED] |= 1;
@@ -165,25 +190,23 @@ static void apply_test_input(int *dev)
     }
     if (GetTickCount() - last_check < 100) return;
     last_check = GetTickCount();
-    _snprintf(path, sizeof path, "%ssttafix-input.txt", game_dir);
-    path[sizeof path - 1] = 0;
-    f = fopen(path, "r");
-    if (!f) return;
-    if (fscanf(f, "%d %d %15s", &x, &y, word) >= 2) {
-        fclose(f);
-        DeleteFileA(path);
+    if (!game_path(path, "sttafix-input.txt")) return;
+    f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    ReadFile(f, buf, sizeof buf - 1, &n, NULL);
+    CloseHandle(f);
+    DeleteFileA(path);
+    buf[n] = 0;
+    if (parse_test_input(buf, &x, &y, &word)) {
         dev[F_X] = dev[F_MIN_X] + x;
         dev[F_Y] = dev[F_MIN_Y] + y;
-        if (strcmp(word, "klick") == 0) {
+        if (lstrcmpA(word, "klick") == 0) {
             dev[F_BUTTONS] |= 1;
             dev[F_PRESSED] |= 1;
             release_next = 1;
         }
         log_line("test: cursor %d,%d %s", x, y, word);
-        return;
     }
-    fclose(f);
-    DeleteFileA(path);
 }
 
 static void __cdecl mouse_read_hook(void)
@@ -215,15 +238,15 @@ static void install_patches(void)
 {
     static const unsigned char push5 = 0x05, push_a = 0x0a, push15 = 0x15;
     size_t k;
-    char *slash;
+    char *p, *slash = NULL;
     GetModuleFileNameA(NULL, game_dir, sizeof game_dir);
-    slash = strrchr(game_dir, '\\');
+    for (p = game_dir; *p; p++) if (*p == '\\') slash = p;
     if (slash) slash[1] = 0;
     test_mode = GetEnvironmentVariableA("STTAFIX_TEST", NULL, 0) > 0;
     {
         char v[8] = "";
         GetEnvironmentVariableA("STTAFIX_TEXT", v, sizeof v);
-        text_fix = strcmp(v, "0") != 0;
+        text_fix = lstrcmpA(v, "0") != 0;
     }
     log_line("sttafix: geladen, Spielordner %s, Test-Modus %d", game_dir, test_mode);
 
@@ -234,10 +257,10 @@ static void install_patches(void)
         DWORD rel_entry = l->locale_entry - (l->locale_get + 5);
         static const unsigned char getter_tail[11] = { 0x8b, 0x40, 0x0c, 0x8b, 0x4c, 0x24, 0x04, 0x8b, 0x04, 0x88, 0xc3 };
         call[0] = 0xE8;
-        memcpy(call + 1, &rel, 4);
+        mem_copy(call + 1, &rel, 4);
         getter[0] = 0xE8;
-        memcpy(getter + 1, &rel_entry, 4);
-        memcpy(getter + 5, getter_tail, sizeof getter_tail);
+        mem_copy(getter + 1, &rel_entry, 4);
+        mem_copy(getter + 5, getter_tail, sizeof getter_tail);
         if (bytes_at(l->read_call, call, 5) && bytes_at(l->locale_get, getter, 16) && bytes_at(l->mouse_coop_excl, &push5, 1) &&
             bytes_at(l->mouse_coop_bg, &push_a, 1) && bytes_at(l->kbd_coop, &push15, 1) &&
             !IsBadReadPtr((void *)l->iat_setcursorpos, 4) &&
@@ -258,7 +281,7 @@ static void install_patches(void)
         void *stub = (void *)no_set_cursor_pos;
         orig_mouse_read = (void_fn)layout->mouse_read;
         call[0] = 0xE8;
-        memcpy(call + 1, &rel, 4);
+        mem_copy(call + 1, &rel, 4);
         write_bytes(layout->mouse_coop_excl, &coop_mouse, 1);
         write_bytes(layout->mouse_coop_bg, &coop_mouse, 1);
         write_bytes(layout->kbd_coop, &coop_kbd, 1);
@@ -268,7 +291,7 @@ static void install_patches(void)
             unsigned char jmp[5];
             DWORD rel_cpu = (DWORD)cpu_speed_hook - (layout->cpu_speed + 5);
             jmp[0] = 0xE9;
-            memcpy(jmp + 1, &rel_cpu, 4);
+            mem_copy(jmp + 1, &rel_cpu, 4);
             write_bytes(layout->cpu_speed, jmp, 5);
             log_line("sttafix: Zeitmessung ersetzt (kein Divisionsüberlauf c0000095)");
         } else {
@@ -278,7 +301,7 @@ static void install_patches(void)
             unsigned char jmp[5];
             DWORD rel_get = (DWORD)locale_get_hook - (layout->locale_get + 5);
             jmp[0] = 0xE9;
-            memcpy(jmp + 1, &rel_get, 4);
+            mem_copy(jmp + 1, &rel_get, 4);
             write_bytes(layout->locale_get, jmp, 5);
         }
     }
@@ -292,7 +315,7 @@ HRESULT WINAPI DirectInputCreateEx(HINSTANCE inst, DWORD version, REFIID iid, LP
         char path[MAX_PATH];
         UINT n = GetSystemDirectoryA(path, MAX_PATH);   /* 32-Bit-Prozess: SysWOW64 per Umleitung */
         if (n == 0 || n > MAX_PATH - 12) return E_FAIL;
-        strcat(path, "\\dinput.dll");
+        lstrcatA(path, "\\dinput.dll");
         real_dinput = LoadLibraryA(path);
         if (real_dinput) real_create = (DirectInputCreateEx_t)GetProcAddress(real_dinput, "DirectInputCreateEx");
         if (!real_create) {

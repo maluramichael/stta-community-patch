@@ -6,7 +6,7 @@ Goal: everything the official Nvidia patch (29 Oct 2001) fixes, plus the menu te
 
 This repository contains no game files. You need your own copy of the game and the official patches. What we ship is code that patches the game in memory (proxy DLL) and, later, data files we write ourselves.
 
-> Status: the missing menu texts, the mouse and the startup crash on fast CPUs are fixed in one drop-in `dinput.dll` for patch 1.1 and the Nvidia patch (tested on Windows 11 with dgVoodoo2). No binary release yet, build it from source (see below).
+> Status: the missing menu texts, the mouse and the startup crash on fast CPUs are fixed in one drop-in `dinput.dll`. A patcher (`sttapatch.exe`) brings an install of 1.0 or 1.1 up to the Nvidia patch and adds the DLL, with backup and undo. Both are built for Windows XP SP3 and later; tested on Windows 11 with dgVoodoo2, not yet on real XP hardware. No binary release yet, build it from source (see below).
 
 ## What we found
 
@@ -70,17 +70,27 @@ A proxy for `DINPUT.dll`. The game imports only `DirectInputCreateEx` from it. O
 
 It only patches if the expected bytes are found (patch 1.1 or Nvidia patch executable). With any other executable it changes nothing. It writes what it did to `sttafix.log` in the game folder. Set `STTAFIX_TEXT=0` to switch the text fix off for comparison.
 
-Build (Visual Studio 2022, 32-bit):
+Manual install for patch 1.1 or the Nvidia patch: copy `dinput.dll` next to `StarshipTroopers.exe`. Remove it to undo.
+
+Tested on Windows 11 with dgVoodoo2 2.87 in windowed mode. Not yet tested on real Windows XP hardware.
+
+## The patcher: `sttapatch.exe`
+
+Brings an unmodified install of 1.0 (CD) or patch 1.1 up to the official Nvidia patch and adds `dinput.dll`. The package contains no game files, only byte deltas (bsdiff method) against your original files. Every input and output file is checked by SHA256 before anything is written, the originals go to `sttafix-backup\`, and `sttapatch /undo` restores them. Player instructions: [`dist/README.txt`](dist/README.txt). Details and test results: [`docs/patcher.md`](docs/patcher.md) (German).
+
+Tested on Windows 11 with fresh installs of 1.0 and 1.1: the patched files are byte-identical to the official patch files, the game runs with all fixes, and undo restores every original file.
+
+## Building
+
+Visual Studio 2022 with C++ (Win32), CMake and [uv](https://docs.astral.sh/uv/):
 
 ```sh
-cmake -S src/dinput-proxy -B build/dinput -G "Visual Studio 17 2022" -A Win32
-cmake --build build/dinput --config Release
-ctest --test-dir build/dinput -C Release
+pwsh tools/build.ps1 -Version 0.1
 ```
 
-Install: copy `build/dinput/Release/dinput.dll` next to `StarshipTroopers.exe`. Remove it to undo.
+This builds `dinput.dll` and `sttapatch.exe`, runs the tests and `tools/check_xp.py`, and writes `build/sttafix-0.1.zip`. Creating the deltas needs your own game files (an install of 1.0 plus the extracted patches 1.1 and Nvidia, paths as script parameters). Without them you get the binaries only.
 
-Tested on Windows 11 with dgVoodoo2 2.87 in windowed mode. Not yet tested on Windows XP (needs the `v141_xp` toolset).
+Windows XP support without the old `v141_xp` toolset: both binaries skip the C runtime (own entry point, Win32 only), target subsystem 5.01 and import only functions that exist on Windows 2000/XP. `tools/check_xp.py` enforces that after every build.
 
 ## Running the game on Windows 10/11 for testing
 
@@ -97,8 +107,11 @@ See [`docs/testaufbau.md`](docs/testaufbau.md) (German) for the full setup: buil
 | `docs/fix-menuetexte.md` | text fix: how each missing line was identified, before/after screenshots |
 | `docs/fix-zeitmessung.md` | timing overflow fix and how it was tested with a simulated Windows XP timer |
 | `docs/recherche.md` | what the community already knows: projects, fixes, localized versions |
+| `docs/patcher.md` | patcher design, Windows XP build, test on fresh installs |
 | `src/dinput-proxy/` | the fix (`dinput.dll`) and the recovered texts |
-| `tools/` | analysis tools: Ghidra export script, function diff, PE report, locale call scanner, test scripts |
+| `src/patcher/` | the patcher (`sttapatch.exe`): SHA256, delta format, generated hash table |
+| `dist/` | player instructions shipped in the package (German and English) |
+| `tools/` | build script, delta generator, XP check, analysis tools (Ghidra export script, function diff, PE report, locale call scanner), test scripts |
 
 ## Prior work and thanks
 

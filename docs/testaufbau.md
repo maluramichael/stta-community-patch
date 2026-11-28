@@ -10,7 +10,7 @@ Beast: Windows 11, AMD Ryzen 9 5950X, NVIDIA GeForce RTX 3090. Das Spiel läuft 
 4. Für den Fenstermodus `DDraw.dll` und `D3DImm.dll` aus `dgVoodoo2_87_6.zip\MS\x86` dazulegen, in `dgVoodoo.conf` `FullScreenMode = false`, `dgVoodooWatermark = false`, `FPSLimit = 60`.
 5. Registry-Werte setzen: `pwsh tools/set-registry.ps1 -FullScreen 0` (siehe unten).
 
-Ordner auf Beast: `D:\Games\stta\{base10, v11, nvidia, v11-dgv, nvidia-dgv}`.
+Ordner auf Beast: `D:\Games\stta\{base10, v11, nvidia, v11-dgv, nvidia-dgv}`, dazu `fresh10` und `fresh11` als unveränderte Installationen für den Patcher-Test ([patcher.md](patcher.md)). Beim Kopieren von der eingebundenen ISO `robocopy /R:0 /W:0` nehmen: Mit den Standard-Wiederholungen hing robocopy einmal nach 1 MB über zehn Minuten (Ursache nicht geklärt), mit `/R:0 /W:0` lief es ohne Fehler durch.
 
 **Wichtig: kein Punkt im Ordnernamen.** Das Spiel setzt sein Arbeitsverzeichnis selbst (`0x532c20` in 1.1): `_fullpath`, `_splitpath`, `_makepath`. Bei einem Ordner wie `v1.1-dgv` hält `_splitpath` den Teil `.1-dgv` für eine Dateiendung und wirft den Ordnernamen weg. Das Spiel landet im übergeordneten Ordner, findet `Locale/LocaleData.eng` nicht und bricht ab ("abnormal program termination" nach "[LOCALE]: Can't open locale file!!"). Ein Installationspfad mit Punkt im letzten Ordner bricht das Spiel also auch beim Spieler. Kandidat für den Patch.
 

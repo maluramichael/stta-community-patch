@@ -40,4 +40,4 @@ Beast liefert 10 MHz als QPC-Frequenz, der Fehler tritt dort nicht auf. Deshalb 
 
 Ohne Simulation (QPC 10 MHz) misst die DLL auf Beast 3.393.649.802 Hz, wie das Original (`CPU Speed=3393MHZ` im `btlog.log`).
 
-Offen: Test auf echter XP-Hardware (usagi). Dafür muss die DLL mit dem Toolset `v141_xp` gebaut werden, VS 2022 mit v143 erzeugt Binaries erst ab Windows 7.
+Offen: Test auf echter XP-Hardware (usagi). Die DLL ist seit Karte #3054 XP-tauglich gebaut (ohne C-Laufzeit, Subsystem 5.01, siehe [patcher.md](patcher.md#windows-xp)).
