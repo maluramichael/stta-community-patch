@@ -6,7 +6,7 @@ Goal: everything the official Nvidia patch (29 Oct 2001) fixes, plus the menu te
 
 This repository contains no game files. You need your own copy of the game and the official patches. What we ship is code that patches the game in memory (proxy DLL) and, later, data files we write ourselves.
 
-> Status: the missing menu texts and the mouse are fixed in one drop-in `dinput.dll` for patch 1.1 and the Nvidia patch (tested on Windows 11 with dgVoodoo2). No binary release yet, build it from source (see below).
+> Status: the missing menu texts, the mouse and the startup crash on fast CPUs are fixed in one drop-in `dinput.dll` for patch 1.1 and the Nvidia patch (tested on Windows 11 with dgVoodoo2). No binary release yet, build it from source (see below).
 
 ## What we found
 
@@ -44,7 +44,7 @@ Patch 1.1 and the Nvidia patch rebuilt `StarshipTroopers.exe` and `D3D.dll` comp
 - **Patch 1.1**: localization (language from the registry, per-language fonts, menu strings moved to `localedata`), input only from the system keyboard and mouse (fix for USB device crashes), a log file `btlog.log`.
 - **Nvidia patch, `D3D.dll`**: no forced `DDSCAPS_VIDEOMEMORY` on the primary and back buffers, no `DDSCAPS_3DDEVICE` on textures, bounds checks in the terrain visibility recursion. A terrain structure shared by exe and DLL grew by 4 bytes, so the Nvidia exe and the Nvidia DLL only work together.
 - The function named in the well-known 1.1 crash, `SPPD_RenderFVFPolygonPhysical`, is identical in all three versions.
-- The timing routine that overflows on fast CPUs (integer divide overflow `c0000095` when `QueryPerformanceFrequency` reports the TSC rate, e.g. on Windows XP with a Pentium 4 at 3.2 GHz) is unchanged in all versions.
+- The timing routine that overflows on fast CPUs (integer divide overflow `c0000095` when `QueryPerformanceFrequency` reports the TSC rate, e.g. on Windows XP with a Pentium 4 at 3.2 GHz, or when the TSC runs above 4.29 GHz) is unchanged in all versions. **Fixed** in our `dinput.dll`, see [`docs/fix-zeitmessung.md`](docs/fix-zeitmessung.md) (German).
 
 ### 3. The mouse is unusable on modern PCs
 
@@ -66,6 +66,7 @@ A proxy for `DINPUT.dll`. The game imports only `DirectInputCreateEx` from it. O
 - the mouse read routine, so the game cursor follows the Windows cursor,
 - the `SetCursorPos` import, so the game stops warping the cursor,
 - the DirectInput cooperative levels of mouse and keyboard (non-exclusive, foreground only).
+- the CPU speed measurement at startup, which no longer overflows (`c0000095`).
 
 It only patches if the expected bytes are found (patch 1.1 or Nvidia patch executable). With any other executable it changes nothing. It writes what it did to `sttafix.log` in the game folder. Set `STTAFIX_TEXT=0` to switch the text fix off for comparison.
 
@@ -94,6 +95,7 @@ See [`docs/testaufbau.md`](docs/testaufbau.md) (German) for the full setup: buil
 | `docs/patches.md` | what patch 1.1 and the Nvidia patch change, with addresses |
 | `docs/testaufbau.md` | test setup on Windows 11, results, mouse fix details |
 | `docs/fix-menuetexte.md` | text fix: how each missing line was identified, before/after screenshots |
+| `docs/fix-zeitmessung.md` | timing overflow fix and how it was tested with a simulated Windows XP timer |
 | `docs/recherche.md` | what the community already knows: projects, fixes, localized versions |
 | `src/dinput-proxy/` | the fix (`dinput.dll`) and the recovered texts |
 | `tools/` | analysis tools: Ghidra export script, function diff, PE report, locale call scanner, test scripts |
