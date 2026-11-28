@@ -1,5 +1,10 @@
 # STTA Community Patch
 
+<!-- links:start -->
+[![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=stta-community-patch)
+[![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=stta-community-patch)
+<!-- links:end -->
+
 An unofficial community patch for **Starship Troopers: Terran Ascendancy** (Blue Tongue Software / Hasbro Interactive, 2000), English PC version.
 
 Goal: everything the official Nvidia patch (29 Oct 2001) fixes, plus the menu texts that have been missing since patch 1.1, plus fixes that make the game usable on current Windows. Target systems: Windows XP era hardware and Windows 10/11.
