@@ -3,6 +3,7 @@
 #include <string.h>
 #include "cursor_map.h"
 #include "locale_fill.h"
+#include "cpu_speed.h"
 
 static int failures;
 

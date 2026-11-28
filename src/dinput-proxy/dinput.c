@@ -13,6 +13,9 @@
  *  4. Fehlende Menütexte: Ab 1.1 liest die Exe Menütexte aus localedata.<sprache>, Zeile 1002 und höher
  *     fehlen aber in der englischen CD-Datei. Der Locale-Getter wird ersetzt: Ist eine Zeile ab 1002
  *     leer, kommt unser englischer Text (locale_eng_extra.txt). Steht in der Datei etwas, gilt die Datei.
+ *  5. Zeitmessung beim Start: Die CPU-Takt-Messung rechnet mit imul/div in 32 Bit und stürzt mit
+ *     c0000095 ab, wenn QueryPerformanceFrequency über 2^31 liegt (XP mit TSC als QPC) oder der TSC
+ *     über 4,29 GHz taktet. Ersetzt durch eine überlauffreie Rechnung (cpu_speed.h).
  *
  * Gepatcht wird nur, wenn an allen Stellen die erwarteten Bytes stehen (bekannte Exe 1.1 oder Nvidia).
  * Sonst bleibt alles unverändert. Protokoll: sttafix.log im Spielordner.
@@ -31,6 +34,8 @@
 #include <string.h>
 #include "cursor_map.h"
 #include "locale_fill.h"
+#include "cpu_speed.h"
+#include <intrin.h>
 
 typedef HRESULT (WINAPI *DirectInputCreateEx_t)(HINSTANCE, DWORD, REFIID, LPVOID *, void *);
 typedef void (__cdecl *void_fn)(void);
@@ -52,14 +57,26 @@ struct exe_layout {
     DWORD iat_setcursorpos; /* Import-Slot user32!SetCursorPos */
     DWORD locale_get;       /* const char *getter(int zeile): return aktueller_eintrag()->puffer[zeile] */
     DWORD locale_entry;     /* aktueller Eintrag der Sprachtabelle {endung, name, zeilen, puffer} */
+    DWORD cpu_speed;        /* misst TSC-Ticks pro Sekunde (QPC, rdtsc, Sleep(10), imul/div) */
 };
 
 static const struct exe_layout layouts[] = {
     { "Nvidia-Patch 29.10.2001", 0x533664, 0x532e30, 0x5337f0, 0x5337a0, 0x533af0,
-      0x53326d, 0x533286, 0x533403, 0x55c218, 0x401730, 0x4017d0 },
+      0x53326d, 0x533286, 0x533403, 0x55c218, 0x401730, 0x4017d0, 0x534830 },
     { "Patch 1.1 21.11.2000",    0x535324, 0x533980, 0x5354b0, 0x535460, 0x532bb0,
-      0x533d9d, 0x533db6, 0x533f33, 0x55c228, 0x401720, 0x4017c0 },
+      0x533d9d, 0x533db6, 0x533f33, 0x55c228, 0x401720, 0x4017c0, 0x534090 },
 };
+
+/* Originalcode der Takt-Messung, in 1.1 und Nvidia byte-gleich (Importe QPF 0x55c044, QPC 0x55c040,
+   Sleep 0x55c174). Gepatcht wird nur bei genau diesen Bytes. */
+static const unsigned char cpu_speed_orig[0x81] = {
+    0x55,0x8b,0xec,0x83,0xec,0x3c,0x8d,0x45,0xe4,0x50,0xff,0x15,0x44,0xc0,0x55,0x00,0x85,0xc0,0x75,0x04,
+    0x8b,0xe5,0x5d,0xc3,0x53,0x8d,0x4d,0xf4,0x56,0x8b,0x35,0x40,0xc0,0x55,0x00,0x51,0xff,0xd6,0x0f,0x31,
+    0x89,0x45,0xdc,0x89,0x55,0xe0,0x6a,0x0a,0xff,0x15,0x74,0xc1,0x55,0x00,0x8d,0x55,0xec,0x52,0xff,0xd6,
+    0x0f,0x31,0x89,0x45,0xc4,0x89,0x55,0xc8,0x8b,0x45,0xec,0x8b,0x55,0xf0,0x2b,0x45,0xf4,0x1b,0x55,0xf8,
+    0x89,0x45,0xcc,0x89,0x55,0xd0,0x8b,0x45,0xc4,0x8b,0x55,0xc8,0x2b,0x45,0xdc,0x1b,0x55,0xe0,0x89,0x45,
+    0xd4,0x89,0x55,0xd8,0x8b,0x45,0xd4,0x8b,0x5d,0xe4,0xf7,0xeb,0x8b,0x4d,0xcc,0xf7,0xf1,0x89,0x45,0xfc,
+    0x8b,0x45,0xfc,0x5e,0x5b,0x8b,0xe5,0x5d,0xc3 };
 
 /* BTINPUT-Gerät: Feldindizes (je 4 Byte), in 1.1 und Nvidia gleich */
 enum { F_BUTTONS = 0x9f, F_PRESSED = 0xa0, F_RELEASED = 0xa1, F_X = 0xa3, F_Y = 0xa4,
@@ -109,6 +126,22 @@ static const char *__cdecl locale_get_hook(int line)
     const char **lines = entry ? (const char **)entry[3] : NULL;
     const char *loaded = (lines && line >= 0 && line < entry[2]) ? lines[line] : NULL;
     return locale_fill(loaded, line);
+}
+
+static unsigned int __cdecl cpu_speed_hook(void)
+{
+    LARGE_INTEGER freq, q0, q1;
+    unsigned long long t0, t1;
+    unsigned int hz;
+    if (!QueryPerformanceFrequency(&freq)) return 0;
+    QueryPerformanceCounter(&q0);
+    t0 = __rdtsc();
+    Sleep(10);
+    QueryPerformanceCounter(&q1);
+    t1 = __rdtsc();
+    hz = cpu_speed_hz(t1 - t0, (u64)freq.QuadPart, (u64)(q1.QuadPart - q0.QuadPart));
+    log_line("sttafix: CPU-Takt gemessen: QPC-Frequenz %I64u Hz, Ergebnis %u Hz", (u64)freq.QuadPart, hz);
+    return hz;
 }
 
 static BOOL WINAPI no_set_cursor_pos(int x, int y)
@@ -231,6 +264,16 @@ static void install_patches(void)
         write_bytes(layout->kbd_coop, &coop_kbd, 1);
         write_bytes(layout->iat_setcursorpos, &stub, 4);
         write_bytes(layout->read_call, call, 5);
+        if (bytes_at(layout->cpu_speed, cpu_speed_orig, sizeof cpu_speed_orig)) {
+            unsigned char jmp[5];
+            DWORD rel_cpu = (DWORD)cpu_speed_hook - (layout->cpu_speed + 5);
+            jmp[0] = 0xE9;
+            memcpy(jmp + 1, &rel_cpu, 4);
+            write_bytes(layout->cpu_speed, jmp, 5);
+            log_line("sttafix: Zeitmessung ersetzt (kein Divisionsüberlauf c0000095)");
+        } else {
+            log_line("sttafix: Zeitmessung unbekannt, nicht ersetzt");
+        }
         if (text_fix) {
             unsigned char jmp[5];
             DWORD rel_get = (DWORD)locale_get_hook - (layout->locale_get + 5);
