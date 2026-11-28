@@ -58,7 +58,8 @@ The DLL writes sttafix.log to the game folder on startup.
 Status
 ------
 
-Tested on Windows 11 with fresh installs of 1.0 and 1.1. Not yet tested on real XP hardware.
+Tested on Windows 11 with fresh installs of 1.0 and 1.1, and on Windows XP SP3
+(Pentium 4, GeForce 7800 GTX) with the Nvidia patch.
 The restored menu texts are English only.
 
 Source, analysis and bug reports: https://github.com/maluramichael/stta-community-patch

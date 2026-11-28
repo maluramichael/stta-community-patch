@@ -47,7 +47,7 @@ Die Karte verlangt XP SP3 ohne neue VC-Laufzeit. VS 2022 (Toolset v143) ist inst
 
 `tools/check_xp.py` prüft nach jedem Build Subsystem- und OS-Version (höchstens 5.1) und gleicht alle Importe mit einer Liste ab, deren Funktionen es laut Microsoft-Doku seit Windows 2000 oder XP gibt. Ergebnis: `dinput.dll` importiert 24 Funktionen aus kernel32 und 4 aus user32, `sttapatch.exe` zusätzlich shell32 (Ordnerdialog, Kommandozeile) und ole32.
 
-Nicht verifiziert: Lauf auf echtem XP (usagi). Die Prüfung belegt nur, dass der Lader keine fehlende Funktion findet.
+Die Prüfung belegt nur, dass der Lader keine fehlende Funktion findet. Der Lauf auf echtem XP ist unten beschrieben (usagi).
 
 ## Test auf Beast (Windows 11)
 
@@ -69,6 +69,18 @@ Zusätzlich mit 1.0: schreibgeschützte `StarshipTroopers.exe` (wie bei Kopien v
 Zusätzlich mit 1.1: Paket in den Spielordner entpackt und `sttapatch.exe` ohne Argumente gestartet (Eingabe umgeleitet, also Standardantworten). Eine fremde `dinput.dll` im Spielordner wird gesichert (`B dinput.dll`) und von `/undo` zurückgeholt.
 
 Nicht getestet: Ordnerdialog und Rückfragen an einer echten Konsole, Spielordner unter `C:\Program Files` (Dateivirtualisierung, im LIESMICH steht: als Administrator starten).
+
+## Test auf usagi (echtes Windows XP)
+
+usagi: Windows XP SP3, Pentium 4 3,2 GHz, 2 GB RAM, GeForce 7800 GTX, `boot.ini` mit `/usepmtimer`. Spiel in `C:\Games\Starship Troopers\stta`, schon auf Nvidia-Stand (MD5 von Exe und D3D.dll wie im Nvidia-Patch). Bedient per xpctl, gestartet über den üblichen Starter (`launch.vbs`, hängt `troopers.iso` ein).
+
+1. Spielordner vorher kopiert: `stta-sicherung-20261128` (7803 Dateien, 430,8 MB, MD5 geprüft).
+2. Release `sttafix-0.1.0.zip` nach `C:\xpctl\sttafix`, `sttapatch.exe "C:\Games\Starship Troopers\stta"`: "Found: Starship Troopers Nvidia patch", schreibt nur `dinput.dll`, Rückgabe 0. Patcher und DLL laden also unter XP.
+3. `sttafix.log`: Nvidia-Patch erkannt, Zeitmessung ersetzt, Maus-Fix und Texte aktiv. Gemessen: QPC 3.579.545 Hz (PM-Timer wegen `/usepmtimer`), CPU-Takt 3.214.465.965 Hz.
+4. Im Spiel (Vollbild, ohne dgVoodoo): Hauptmenü, Optionsmenü mit allen Texten ([Bild](bilder/usagi-optionen.png)), Trainingsauswahl, Briefing, Dropbay mit "Mission Briefing", "Strike Team", "Required Items", "Auto Select" ([Bild](bilder/usagi-dropbay.png)), Trainingsmission "Physical Fitness" in 1280x1024, über eine Minute ohne Absturz ([Bild](bilder/usagi-mission.png)). Klicks per xpctl trafen die Schaltflächen genau (Maus-Fix).
+5. Spiel per xpctl beendet. Der Patch bleibt auf usagi installiert.
+
+Nicht geprüft auf usagi: Einheitenbeschreibung (Tooltip erschien weder bei Hover noch bei Rechtsklick im Dropbay, auf Beast bestätigt), Zeitmessung ohne `/usepmtimer` (der eigentliche XP-Absturz, nur mit Michaels OK, siehe [fix-zeitmessung.md](fix-zeitmessung.md)).
 
 ## Bauen
 

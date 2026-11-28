@@ -6,7 +6,7 @@ Goal: everything the official Nvidia patch (29 Oct 2001) fixes, plus the menu te
 
 This repository contains no game files. You need your own copy of the game and the official patches. What we ship is code that patches the game in memory (proxy DLL) and, later, data files we write ourselves.
 
-> Status: the missing menu texts, the mouse and the startup crash on fast CPUs are fixed in one drop-in `dinput.dll`. A patcher (`sttapatch.exe`) brings an install of 1.0 or 1.1 up to the Nvidia patch and adds the DLL, with backup and undo. Both are built for Windows XP SP3 and later; tested on Windows 11 with dgVoodoo2, not yet on real XP hardware. Download: [latest release](https://github.com/maluramichael/stta-community-patch/releases/latest).
+> Status: the missing menu texts, the mouse and the startup crash on fast CPUs are fixed in one drop-in `dinput.dll`. A patcher (`sttapatch.exe`) brings an install of 1.0 or 1.1 up to the Nvidia patch and adds the DLL, with backup and undo. Both are built for Windows XP SP3 and later; tested on Windows 11 with dgVoodoo2 and on Windows XP SP3 (Pentium 4, GeForce 7800 GTX). Download: [latest release](https://github.com/maluramichael/stta-community-patch/releases/latest).
 
 ## What we found
 
@@ -72,7 +72,7 @@ It only patches if the expected bytes are found (patch 1.1 or Nvidia patch execu
 
 Manual install for patch 1.1 or the Nvidia patch: copy `dinput.dll` next to `StarshipTroopers.exe`. Remove it to undo.
 
-Tested on Windows 11 with dgVoodoo2 2.87 in windowed mode. Not yet tested on real Windows XP hardware.
+Tested on Windows 11 with dgVoodoo2 2.87 in windowed mode and on Windows XP SP3 (Pentium 4 3.2 GHz, GeForce 7800 GTX): menus with all texts, a training mission at 1280x1024.
 
 ## The patcher: `sttapatch.exe`
 
