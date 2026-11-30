@@ -36,6 +36,10 @@ language and "Skip intro movies". "Play" starts the game.
 
 If the game is in C:\Program Files, Windows asks for administrator rights during install.
 
+Windows 10 and 11: the game itself needs a DirectDraw wrapper such as dgVoodoo2 to start
+(without it, it reports "Reinstall Required"). The patch does not include one. Put the
+wrapper DLLs into the game folder as its documentation describes.
+
 
 Uninstall
 ---------

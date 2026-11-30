@@ -39,8 +39,10 @@ Eine Exe, `sttasetup.exe` (im Paket `sttafix-setup.exe`), ist Setup und Launcher
 | Einstellung | Wo |
 |---|---|
 | Auflösung (Liste aus `EnumDisplaySettings`, ab 640x480), Farbtiefe 16/32, Vollbild | `BTS\SPPD\v1.00.000\Display\{5D81...}\Preferences`: `Width`, `Height`, `BPP`, `TBPP`, `Full Screen` |
-| Sprache (nur Sprachen, deren `locale\localedata.<xxx>` im Spielordner liegt) | `BTS\Locale\CurrentLocale` |
+| Sprache (nur Sprachen, deren `locale\localedata.<xxx>` Text enthält) | `BTS\Locale\CurrentLocale` |
 | Intro überspringen | Startschalter `nomovies`, gemerkt in `HKCU\Software\STTACommunityPatch\NoMovies` |
+
+Die englische CD bringt `localedata.ger`, `.fre` und `.spa` als leere Vorlagen mit (1002 Zeilen `lineN=` ohne Text, `localedata.eng` hat 692 Zeilen mit Text). Mit einer davon hätte das Spiel keine Menütexte, deshalb bietet der Launcher sie nicht an. Bei nur einer Sprache ist die Auswahl gesperrt. Stand `CurrentLocale` vorher auf einer leeren Sprache, schreibt der Launcher beim Speichern `eng`.
 
 Fehlen `Driver`, `DirectDraw`, `D3D Driver`, `Z Depth`, `Palette`, `AutoMipMap`, legt der Launcher sie mit den Werten aus [testaufbau.md](testaufbau.md) an. Damit entfällt "Reinstall Required", wenn das Konfigurationsprogramm des Spiels nie lief. Vorhandene Werte bleiben unverändert.
 
@@ -88,8 +90,13 @@ Kopien der unveränderten Installationen: `fresh10` nach `inst10` (7633 Dateien)
 | danach `sttapatch` 0.1.0 `/undo` | entfernt auch `sttalauncher.exe`, alle Dateien byte-gleich |
 | neues `sttapatch.exe` (Kern ausgelagert): Install, zweiter Aufruf, `/undo` auf 1.0 | Rückgabe 0, 1 ("already installed"), 0, alle Dateien byte-gleich |
 | Setup aus `tools/build.ps1` (Payload aus dem Paketbau) | Install und Deinstallation auf 1.0 wie oben |
+| Erster Start ohne Registry-Werte (VirtualStore-Zweig `BTS` gelöscht), Play | Launcher legt alle Werte an, identisch mit `tools/set-registry.ps1` (`Driver`, `DirectDraw`, `D3D Driver`, `Z Depth` 16, `Palette` 0, `AutoMipMap` 1, Auflösung 1024x768x32). Den Spielstart dazu nicht ausgewertet: parallel lief ein Test der Session re-stta, der Screenshot traf deren Fenster |
+| Launcher auf 1.1-Installation von CD | nur "English" in der Auswahl, Auswahl gesperrt |
+| Setup-Fenster, Knopf "Uninstall" auf installiertem 1.1-Ordner | Rückfrage, Meldung "removed", alle Dateien byte-gleich außer `btlog.log` und `interface\textures\tcache\*.txf` (legt das Spiel an) |
 
 **Nicht getestet:**
+
+- **Windows 10/11 ohne Wrapper:** Dort startet das Spiel nur mit einem DirectDraw-Wrapper wie dgVoodoo2 ([testaufbau.md](testaufbau.md), nativ "Reinstall Required"). Für die Tests oben lagen `DDraw.dll`, `D3DImm.dll` und `dgVoodoo.conf` von Hand im Spielordner. Setup und Paket enthalten keinen Wrapper.
 
 - Windows XP: usagi war am 30.11. nicht erreichbar. Unter XP offen sind die Optik der Dialoge (Segoe UI fehlt dort, Windows nimmt eine Ersatzschrift) und das Schreiben nach HKLM.
 - Spielordner unter `C:\Program Files` mit UAC-Abfrage (runas-Weg): Die Abfrage läuft auf dem sicheren Desktop, den die Testskripte nicht bedienen.

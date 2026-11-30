@@ -633,6 +633,24 @@ static int bts_write(const struct bts_value *v, int n)
     return ok;
 }
 
+/* 1, wenn mindestens eine Zeile "lineN=<text>" nicht leer ist */
+static int locale_has_text(const wchar_t *path)
+{
+    DWORD len, i;
+    unsigned char *d = read_file(path, &len);
+    int found = 0;
+    if (!d) return 0;
+    for (i = 0; i + 5 < len && !found; i++) {
+        if ((i == 0 || d[i - 1] == '\n') && d[i] == 'l' && d[i + 1] == 'i' && d[i + 2] == 'n' && d[i + 3] == 'e') {
+            DWORD j = i + 4;
+            while (j < len && d[j] >= '0' && d[j] <= '9') j++;
+            found = j + 1 < len && d[j] == '=' && d[j + 1] != '\r' && d[j + 1] != '\n';
+        }
+    }
+    HeapFree(GetProcessHeap(), 0, d);
+    return found;
+}
+
 static void collect_modes(void)
 {
     DEVMODEW dm;
@@ -671,7 +689,8 @@ static void launcher_init(HWND dlg)
     SendDlgItemMessageW(dlg, IDC_BPP, CB_SETCURSEL, bpp == 16 ? 0 : 1, 0);
     CheckDlgButton(dlg, IDC_FULLSCREEN, bts_dword(BTS_PREFS, L"Full Screen", 1) ? BST_CHECKED : BST_UNCHECKED);
 
-    /* nur Sprachen anbieten, deren localedata-Datei im Spielordner liegt */
+    /* nur Sprachen anbieten, deren localedata-Datei Text enthält: Die englische CD bringt ger, fre und spa
+       als leere Vorlagen mit (1002 Zeilen "lineN=" ohne Text), damit hätte das Spiel keine Menütexte */
     ZeroMemory(cur, sizeof cur);
     if (!bts_read(L"Locale", L"CurrentLocale", cur, sizeof cur - sizeof(wchar_t))) lstrcpyW(cur, L"eng");
     cur[3] = 0;
@@ -679,11 +698,12 @@ static void launcher_init(HWND dlg)
     for (i = 0; i < 4; i++) {
         LRESULT item;
         wsprintfW(buf, L"locale\\localedata.%s", lang_code[i]);
-        if (!join(path, game_dir, buf) || !file_exists(path)) continue;
+        if (!join(path, game_dir, buf) || !locale_has_text(path)) continue;
         item = SendDlgItemMessageW(dlg, IDC_LANG, CB_ADDSTRING, 0, (LPARAM)lang_name[i]);
         SendDlgItemMessageW(dlg, IDC_LANG, CB_SETITEMDATA, item, i);
         if (!lstrcmpiW(cur, lang_code[i])) sel = (int)item;
     }
+    EnableWindow(GetDlgItem(dlg, IDC_LANG), SendDlgItemMessageW(dlg, IDC_LANG, CB_GETCOUNT, 0, 0) > 1);
     SendDlgItemMessageW(dlg, IDC_LANG, CB_SETCURSEL, sel, 0);
 
     if (RegOpenKeyExW(HKEY_CURRENT_USER, OWN_KEY, 0, KEY_READ, &k) == ERROR_SUCCESS) {
