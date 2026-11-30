@@ -1,6 +1,6 @@
 # Patcher: alle Fixes in einem Paket (Stand 28.11.2026)
 
-`sttapatch.exe` bringt eine unveränderte Installation von 1.0 (CD) oder Patch 1.1 auf den Stand des Nvidia-Patches und legt die Proxy-`dinput.dll` (Maus, Menütexte, Zeitmessung) in den Spielordner. Bei einer Installation mit Nvidia-Patch kommt nur die DLL dazu. Anleitung für Spieler: [`dist/LIESMICH.txt`](../dist/LIESMICH.txt), [`dist/README.txt`](../dist/README.txt).
+`sttapatch.exe` bringt eine unveränderte Installation von 1.0 (CD) oder Patch 1.1 auf den Stand des Nvidia-Patches und legt die Proxy-`dinput.dll` (Maus, Menütexte, Zeitmessung) in den Spielordner. Bei einer Installation mit Nvidia-Patch kommt nur die DLL dazu. Anleitung für Spieler: [`dist/LIESMICH.txt`](../dist/LIESMICH.txt), [`dist/README.txt`](../dist/README.txt). Seit 30.11.2026 gibt es dazu ein Setup mit Launcher, das denselben Kern nutzt (`src/patcher/patchcore.h`): [installer.md](installer.md).
 
 ## Paket
 

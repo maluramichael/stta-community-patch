@@ -1,9 +1,9 @@
 STTA Community Patch für Starship Troopers: Terran Ascendancy
 =============================================================
 
-Der Patcher bringt eine Installation von Version 1.0 (CD) oder Patch 1.1 auf den Stand des
-offiziellen Nvidia-Patches (29.10.2001) und legt eine eigene dinput.dll in den Spielordner. Die
-DLL behebt:
+Das Setup bringt eine Installation von Version 1.0 (CD) oder Patch 1.1 auf den Stand des
+offiziellen Nvidia-Patches (29.10.2001), legt eine eigene dinput.dll in den Spielordner und
+dazu einen Launcher für die Einstellungen. Die DLL behebt:
 
 - fehlende Menütexte (Optionsmenü, Trooper-Profil, Briefing, Ladebildschirm und weitere)
 - die Maus: Der Spielcursor folgt dem Windows-Cursor, das Spiel reißt Maus und Tastatur nicht
@@ -11,7 +11,7 @@ DLL behebt:
 - den Absturz beim Start (Ausnahme c0000095) auf Windows XP mit TSC als Zeitgeber und auf CPUs
   über 4,29 GHz
 
-Im Paket sind keine Original-Spieldateien, nur Byte-Deltas. Der Patcher erzeugt die neuen
+Im Paket sind keine Original-Spieldateien, nur Byte-Deltas. Das Setup erzeugt die neuen
 Dateien aus den Originalen auf deiner Platte und prüft jede per SHA256.
 
 
@@ -19,40 +19,51 @@ Voraussetzungen
 ---------------
 
 - Windows XP SP3 oder neuer
-- eine unveränderte Installation von 1.0 (CD), Patch 1.1 oder Nvidia-Patch
+- das Spiel ganz normal installiert: 1.0 (CD), Patch 1.1 oder Nvidia-Patch, unverändert
 
 
 Installieren
 ------------
 
-1. Zip-Datei entpacken, egal wohin (auch in den Spielordner).
-2. sttapatch.exe starten.
-   - Liegt sttapatch.exe im Spielordner, nimmt der Patcher diesen Ordner.
-   - Sonst fragt er nach dem Spielordner.
-   - Oder per Kommandozeile: sttapatch "C:\Spiele\Starship Troopers"
-3. Die Frage "Install the community patch?" mit Enter bestätigen.
+1. sttafix-setup.exe starten.
+2. Den Spielordner prüfen (der Ordner mit StarshipTroopers.exe). Findet das Setup ihn nicht,
+   über "Browse..." auswählen.
+3. "Install" klicken.
 
-Liegt das Spiel unter Windows Vista oder neuer in C:\Programme, den Patcher als Administrator
-starten.
+Danach startest du das Spiel über die Verknüpfung "Starship Troopers (Community Patch)" auf dem
+Desktop oder über sttalauncher.exe im Spielordner. Im Launcher stellst du Auflösung, Farbtiefe,
+Vollbild, Sprache und "Intro überspringen" ein, "Play" startet das Spiel.
 
-
-Rückgängig machen
------------------
-
-sttapatch.exe noch einmal starten und die Frage mit y beantworten, oder:
-
-    sttapatch /undo "C:\Spiele\Starship Troopers"
-
-Die Originale liegen bis dahin in sttafix-backup im Spielordner.
+Liegt das Spiel in C:\Programme, fragt Windows beim Installieren nach Administratorrechten.
 
 
-Was der Patcher ändert
-----------------------
+Deinstallieren
+--------------
+
+Im Launcher "Uninstall patch..." klicken, oder in der Systemsteuerung unter "Apps" bzw.
+"Software" den Eintrag "Starship Troopers Community Patch" entfernen. Alle Originaldateien
+kommen zurück, Launcher, Verknüpfung und Eintrag verschwinden. Die Originale liegen bis dahin
+in sttafix-backup im Spielordner.
+
+
+Kommandozeile
+-------------
+
+    sttafix-setup /install "C:\Spiele\Starship Troopers" [/noshortcut] [/quiet]
+    sttafix-setup /uninstall "C:\Spiele\Starship Troopers" [/quiet]
+
+Der Konsolen-Patcher aus Version 0.1 liegt weiter bei (sttapatch.exe mit Ordner data, Aufruf
+sttapatch [/undo] [Spielordner]). Er macht dasselbe ohne Launcher. Beide erkennen die
+Installation des jeweils anderen und können sie entfernen.
+
+
+Was das Setup ändert
+--------------------
 
 - StarshipTroopers.exe und D3D.dll: Stand Nvidia-Patch
 - FONTS\Fonts_eng.b2d, FONTS\Fonts_ger.b2d, FONTS\Textures\*.ppm: Stand Patch 1.1
   (nur bei Version 1.0, Patch 1.1 bringt sie schon mit)
-- dinput.dll: neu
+- dinput.dll und sttalauncher.exe: neu
 
 Die DLL schreibt beim Start sttafix.log in den Spielordner.
 
@@ -61,8 +72,8 @@ Stand
 -----
 
 Getestet unter Windows 11 mit frischen Installationen von 1.0 und 1.1 und unter
-Windows XP SP3 (Pentium 4, GeForce 7800 GTX) mit Nvidia-Patch. Die ergänzten
-Menütexte gibt es nur auf Englisch.
+Windows XP SP3 (Pentium 4, GeForce 7800 GTX) mit Nvidia-Patch (Patcher 0.1). Setup und
+Launcher sind unter XP noch nicht getestet. Die ergänzten Menütexte gibt es nur auf Englisch.
 
 Quelltext, Analyse und Fehlermeldungen: https://github.com/maluramichael/stta-community-patch
 Lizenz: MIT
