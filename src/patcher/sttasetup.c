@@ -194,8 +194,9 @@ static void reg_set_dword(HKEY k, const wchar_t *name, DWORD v)
 /* ---------- Spielordner finden (Setup) ---------- */
 
 /* Der Original-Installer (InstallShield) nutzt laut value.shl PRODUCT_KEY=StarshipTroopers.exe, also
-   vermutlich App Paths\StarshipTroopers.exe. Nicht an einer echten Installation geprüft, deshalb dazu
-   die Uninstall-Einträge und zwei übliche Ordner. Findet sich nichts, wählt der Spieler den Ordner. */
+   vermutlich App Paths\StarshipTroopers.exe. Dazu die Uninstall-Einträge und zwei übliche Ordner.
+   Auf usagi (Original-Installer) findet das Setup den Ordner, welcher Weg greift, ist nicht einzeln
+   geprüft. Findet sich nichts, wählt der Spieler den Ordner. */
 static int find_game(wchar_t *out)
 {
     static const wchar_t *guesses[] = { L"\\Hasbro Interactive\\Starship Troopers", L"\\Starship Troopers" };

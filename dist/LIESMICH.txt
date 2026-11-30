@@ -76,8 +76,8 @@ Stand
 -----
 
 Getestet unter Windows 11 mit frischen Installationen von 1.0 und 1.1 und unter
-Windows XP SP3 (Pentium 4, GeForce 7800 GTX) mit Nvidia-Patch (Patcher 0.1). Setup und
-Launcher sind unter XP noch nicht getestet. Die ergänzten Menütexte gibt es nur auf Englisch.
+Windows XP SP3 (Pentium 4, GeForce 7800 GTX) mit Nvidia-Patch, dort auch Setup, Launcher
+und Deinstallation. Die ergänzten Menütexte gibt es nur auf Englisch.
 
 Quelltext, Analyse und Fehlermeldungen: https://github.com/maluramichael/stta-community-patch
 Lizenz: MIT

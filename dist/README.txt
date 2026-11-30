@@ -75,8 +75,8 @@ Status
 ------
 
 Tested on Windows 11 with fresh installs of 1.0 and 1.1, and on Windows XP SP3
-(Pentium 4, GeForce 7800 GTX) with the Nvidia patch (patcher 0.1). Setup and launcher
-are not yet tested on Windows XP. The restored menu texts are English only.
+(Pentium 4, GeForce 7800 GTX) with the Nvidia patch, including setup, launcher and
+uninstall. The restored menu texts are English only.
 
 Source, analysis and bug reports: https://github.com/maluramichael/stta-community-patch
 License: MIT

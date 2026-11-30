@@ -30,7 +30,7 @@ Eine Exe, `sttasetup.exe` (im Paket `sttafix-setup.exe`), ist Setup und Launcher
 
 ### Setup
 
-1. Spielordner suchen: eigener Ordner, dann `HKLM\...\App Paths\StarshipTroopers.exe`, dann Uninstall-Einträge mit "Starship Troopers" im Namen, dann `%ProgramFiles%\Hasbro Interactive\Starship Troopers` und `%ProgramFiles%\Starship Troopers`. **Nicht an einer echten Installation geprüft:** dass der Original-Installer App Paths schreibt, ist eine Annahme aus `value.shl` der CD (`PRODUCT_KEY=StarshipTroopers.exe`). Findet sich nichts, wählt der Spieler den Ordner per "Browse...".
+1. Spielordner suchen: eigener Ordner, dann `HKLM\...\App Paths\StarshipTroopers.exe`, dann Uninstall-Einträge mit "Starship Troopers" im Namen, dann `%ProgramFiles%\Hasbro Interactive\Starship Troopers` und `%ProgramFiles%\Starship Troopers`. Auf usagi (Installation mit dem Original-Installer) fand das Setup den Spielordner so von selbst. Welcher der Wege gegriffen hat, ist nicht einzeln geprüft. Der Original-Installer schreibt außerdem `HKLM\SOFTWARE\BTS\InstallOptions\TargetDir`, falls einmal ein weiterer Weg nötig ist. Findet sich nichts, wählt der Spieler den Ordner per "Browse...".
 2. Beim Ändern des Ordners erkennt das Setup die Fassung (SHA256 von Exe und D3D.dll) und zeigt sie an. Warnung, wenn der letzte Ordnername einen Punkt enthält (das Spiel startet dort nicht, siehe [testaufbau.md](testaufbau.md)).
 3. "Install": wie `sttapatch`, zusätzlich `sttalauncher.exe`, Eintrag unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\STTACommunityPatch` (Anzeige unter "Apps") und auf Wunsch die Desktop-Verknüpfung "Starship Troopers (Community Patch)". Ist der Patch schon installiert, heißt der Knopf "Reinstall": erst zurücksetzen, dann neu installieren (so kommt auch eine neuere Version über eine ältere).
 
@@ -94,11 +94,24 @@ Kopien der unveränderten Installationen: `fresh10` nach `inst10` (7633 Dateien)
 | Launcher auf 1.1-Installation von CD | nur "English" in der Auswahl, Auswahl gesperrt |
 | Setup-Fenster, Knopf "Uninstall" auf installiertem 1.1-Ordner | Rückfrage, Meldung "removed", alle Dateien byte-gleich außer `btlog.log` und `interface\textures\tcache\*.txf` (legt das Spiel an) |
 
+## Test am 30.11.2026 auf usagi (Windows XP SP3)
+
+Release `sttafix-setup-0.2.0.exe`, Spielordner kopiert nach `C:\Games\Starship Troopers\setuptest` (7809 Dateien, Stand Nvidia-Patch mit `sttapatch` 0.1.0). Werte unter `HKLM\SOFTWARE\BTS` vorher notiert.
+
+| Schritt | Ergebnis |
+|---|---|
+| Setup starten | findet die echte Installation `C:\Games\Starship Troopers\stta` von selbst. Ordner auf die Kopie umgestellt: "installed in this folder" (0.1.0 erkannt) ([Bild](bilder/usagi-setup.png)) |
+| Reinstall | entfernt 0.1.0, installiert neu, Verknüpfung auf dem Desktop. Dialoge im XP-Stil mit Ersatzschrift, gut lesbar |
+| Launcher | liest die echten Werte aus HKLM (1920x1080, 16 Bit, Vollbild), Sprache nur Englisch |
+| Play | `sttafix.log`: Nvidia-Patch erkannt, alle Fixes aktiv. Das Spiel verlangt wie immer die CD (`troopers.iso` eingehängt), danach Intro im Vollbild |
+| "Uninstall patch...", Ja | Meldung "removed", Exe und D3D.dll MD5-gleich mit der echten Installation, `dinput.dll`, Launcher, Sicherung und Verknüpfung weg |
+
+Danach `CurrentLocale` (vom Launcher neu angelegt, Wert `eng` wie die Voreinstellung des Spiels) wieder gelöscht, Kopie entfernt, Image ausgehängt. Die echte Installation blieb unberührt.
+
 **Nicht getestet:**
 
 - **Windows 10/11 ohne Wrapper:** Dort startet das Spiel nur mit einem DirectDraw-Wrapper wie dgVoodoo2 ([testaufbau.md](testaufbau.md), nativ "Reinstall Required"). Für die Tests oben lagen `DDraw.dll`, `D3DImm.dll` und `dgVoodoo.conf` von Hand im Spielordner. Setup und Paket enthalten keinen Wrapper.
 
-- Windows XP: usagi war am 30.11. nicht erreichbar. Unter XP offen sind die Optik der Dialoge (Segoe UI fehlt dort, Windows nimmt eine Ersatzschrift) und das Schreiben nach HKLM.
 - Spielordner unter `C:\Program Files` mit UAC-Abfrage (runas-Weg): Die Abfrage läuft auf dem sicheren Desktop, den die Testskripte nicht bedienen.
-- Automatisches Finden des Spielordners über die Registry: Auf Beast ist das Spiel nicht mit dem Original-Installer installiert.
+- Unter XP, ob der Eintrag unter `HKCU\...\Uninstall` in "Software" der Systemsteuerung erscheint (die Deinstallation über den Launcher ist geprüft).
 - Auflösung im Einsatz: Das Hauptmenü läuft immer in 640x480, die gewählte Auflösung gilt erst in der Mission. Geprüft ist nur, dass das Spiel seine Werte aus dem Schlüssel liest, den der Launcher schreibt.
