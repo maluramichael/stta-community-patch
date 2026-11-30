@@ -36,6 +36,10 @@ Vollbild, Sprache und "Intro überspringen" ein, "Play" startet das Spiel.
 
 Liegt das Spiel in C:\Programme, fragt Windows beim Installieren nach Administratorrechten.
 
+Windows 10 und 11: Das Spiel selbst startet dort nur mit einem DirectDraw-Wrapper wie dgVoodoo2
+(ohne meldet es "Reinstall Required"). Der Patch bringt keinen mit. Die DLLs des Wrappers wie
+in dessen Anleitung in den Spielordner legen.
+
 
 Deinstallieren
 --------------
