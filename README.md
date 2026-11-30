@@ -89,7 +89,7 @@ Install the game from CD as usual, then run the setup. It finds or asks for the 
 
 The launcher sets resolution, colour depth, full screen, language and "skip intro movies", writes the registry values the game expects (including the ones whose absence causes "Reinstall Required") and starts the game. "Uninstall patch..." restores the original files.
 
-Setup and launcher are one small Win32 program without C runtime, like the DLL and the patcher, so it runs on Windows XP SP3 as well. The patch data is embedded. Design, the registry virtualization detail and test results: [`docs/installer.md`](docs/installer.md) (German). Not yet tested on real Windows XP. On Windows 10/11 the game still needs a DirectDraw wrapper such as dgVoodoo2, which the setup does not include.
+Setup and launcher are one small Win32 program without C runtime, like the DLL and the patcher, so it runs on Windows XP SP3 as well. The patch data is embedded. Design, the registry virtualization detail and test results: [`docs/installer.md`](docs/installer.md) (German). Tested on Windows 11 and on real Windows XP SP3 (install over 0.1.0, game start from the launcher, uninstall). On Windows 10/11 the game still needs a DirectDraw wrapper such as dgVoodoo2, which the setup does not include.
 
 ## The patcher: `sttapatch.exe`
 
