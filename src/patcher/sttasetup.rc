@@ -1,0 +1,42 @@
+// Dialoge von sttasetup.exe (Setup und Launcher). Payload (Deltas, dinput.dll) kommt aus payload.rc,
+// das CMake erzeugt.
+#include <windows.h>
+#include "sttasetup_ids.h"
+
+1 RT_MANIFEST "sttasetup.manifest"
+
+IDD_SETUP DIALOGEX 0, 0, 300, 206
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "STTA Community Patch Setup"
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    LTEXT           "Game folder (where StarshipTroopers.exe is):", -1, 12, 54, 276, 10
+    EDITTEXT        IDC_DIR, 12, 66, 222, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "Browse...", IDC_BROWSE, 240, 65, 48, 16
+    LTEXT           "", IDC_STATUS, 12, 86, 276, 30
+    AUTOCHECKBOX    "Create a desktop shortcut to the launcher", IDC_SHORTCUT, 12, 118, 276, 12
+    EDITTEXT        IDC_LOG, 12, 134, 276, 44, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
+    PUSHBUTTON      "Uninstall", IDC_UNINSTALL, 12, 184, 64, 16
+    DEFPUSHBUTTON   "Install", IDOK, 160, 184, 64, 16
+    PUSHBUTTON      "Close", IDCANCEL, 228, 184, 60, 16
+END
+
+IDD_LAUNCHER DIALOGEX 0, 0, 300, 196
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "Starship Troopers Launcher"
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    GROUPBOX        "Display", -1, 12, 52, 276, 58
+    LTEXT           "Resolution", -1, 22, 68, 60, 10
+    COMBOBOX        IDC_RES, 90, 66, 90, 200, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Colors", -1, 190, 68, 30, 10
+    COMBOBOX        IDC_BPP, 222, 66, 56, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    AUTOCHECKBOX    "Full screen", IDC_FULLSCREEN, 22, 88, 200, 12
+    GROUPBOX        "Game", -1, 12, 116, 276, 50
+    LTEXT           "Language", -1, 22, 132, 60, 10
+    COMBOBOX        IDC_LANG, 90, 130, 90, 80, CBS_DROPDOWNLIST | WS_TABSTOP
+    AUTOCHECKBOX    "Skip intro movies", IDC_NOMOVIES, 22, 150, 200, 12
+    PUSHBUTTON      "Uninstall patch...", IDC_UNINSTALL, 12, 174, 72, 16
+    DEFPUSHBUTTON   "Play", IDOK, 160, 172, 72, 20
+    PUSHBUTTON      "Exit", IDCANCEL, 236, 174, 52, 16
+END

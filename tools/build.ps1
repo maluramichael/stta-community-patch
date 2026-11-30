@@ -1,4 +1,5 @@
-# Baut dinput.dll und sttapatch.exe (32 Bit, XP SP3), testet sie und schnürt das Paket build/sttafix-<version>.zip.
+# Baut dinput.dll, sttapatch.exe und sttasetup.exe (32 Bit, XP SP3), testet sie und schnürt das Paket
+# build/sttafix-<version>.zip sowie das einzelne Setup build/sttafix-setup-<version>.exe.
 #   pwsh tools/build.ps1 [-Version 0.1] [-Base10 <1.0-Installation>] [-Patch11 <Patch 1.1>] [-Nvidia <Nvidia-Patch>]
 # Ohne die Spieldateien (Base10, Patch11, Nvidia) entstehen nur die Binaries, kein Paket: Die Deltas brauchen
 # die Originale. Voraussetzung: Visual Studio 2022 mit C++ (Win32), CMake, uv.
@@ -26,17 +27,22 @@ if ($haveGame) {
     # schreibt auch src/patcher/patch_table.h (Hashes), deshalb vor dem Build
     Invoke-Step 'Deltas erzeugen' { uv run -q "$root\tools\make_patch.py" --base10 $Base10 --p11 $Patch11 --nv $Nvidia --out "$pkg\data" }
 }
-Invoke-Step 'CMake konfigurieren' { cmake -S "$root\src" -B "$build\src" -G 'Visual Studio 17 2022' -A Win32 }
+# Das Setup bettet die Deltas ein. Ohne Spieldateien nur dinput.dll: reicht nur für Installationen mit Nvidia-Patch.
+$dataDir = if ($haveGame) { "$pkg\data" -replace '\\', '/' } else { '' }
+Invoke-Step 'CMake konfigurieren' { cmake -S "$root\src" -B "$build\src" -G 'Visual Studio 17 2022' -A Win32 "-DSTTAFIX_VERSION=$Version" "-DSTTAFIX_DATA_DIR=$dataDir" }
 Invoke-Step 'Bauen' { cmake --build "$build\src" --config Release }
 Invoke-Step 'Tests' { ctest --test-dir "$build\src" -C Release --output-on-failure }
 $dll = "$build\src\dinput-proxy\Release\dinput.dll"
 $exe = "$build\src\patcher\Release\sttapatch.exe"
-Invoke-Step 'XP-Prüfung' { uv run -q "$root\tools\check_xp.py" $dll $exe }
+$setup = "$build\src\patcher\Release\sttasetup.exe"
+Invoke-Step 'XP-Prüfung' { uv run -q "$root\tools\check_xp.py" $dll $exe $setup }
 
 if (-not $haveGame) {
     Write-Host "Spieldateien fehlen ($Base10, $Patch11, $Nvidia): nur Binaries gebaut, kein Paket."
     exit 0
 }
+Copy-Item $setup "$pkg\sttafix-setup.exe"
+Copy-Item $setup "$build\sttafix-setup-$Version.exe"
 Copy-Item $exe $pkg
 Copy-Item $dll "$pkg\data"
 # Notepad unter XP: Umlaute nur sicher mit BOM, Zeilenenden CRLF
@@ -48,3 +54,4 @@ $zip = Join-Path $build "sttafix-$Version.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path "$pkg\*" -DestinationPath $zip
 Write-Host "Paket: $zip ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"
+Write-Host "Setup: $build\sttafix-setup-$Version.exe ($([math]::Round((Get-Item $setup).Length / 1KB)) KB)"

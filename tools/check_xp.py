@@ -28,6 +28,30 @@ XP_IMPORTS = {
     "shell32.dll": {"CommandLineToArgvW", "SHBrowseForFolderW", "SHGetPathFromIDListW"},
     "ole32.dll": {"CoInitialize", "CoTaskMemFree"},
 }
+# sttasetup.exe (Setup und Launcher): Fenster, Registry, Verknüpfung. Alle seit Windows 2000, außer
+# IsWow64Process (XP SP2, Ziel ist XP SP3). InitCommonControls importiert der Linker als Ordinal 17.
+XP_IMPORTS["kernel32.dll"] |= {
+    "CreateProcessW", "FindResourceW", "GetCurrentProcessId", "GetModuleHandleW", "GetTempPathW", "GetVersion",
+    "IsWow64Process", "LoadResource", "LockResource", "MulDiv", "OpenProcess", "SizeofResource",
+    "WaitForSingleObject",
+}
+XP_IMPORTS["user32.dll"] |= {
+    "BeginPaint", "CheckDlgButton", "DialogBoxParamW", "DrawIconEx", "EnableWindow", "EndDialog", "EndPaint",
+    "EnumDisplaySettingsW", "FillRect", "GetDlgItem", "GetDlgItemTextW", "IsDlgButtonChecked", "LoadCursorW",
+    "MapDialogRect", "MessageBoxW", "PostMessageW", "SendDlgItemMessageW", "SendMessageW", "SetCursor",
+    "SetDlgItemTextW", "SetWindowTextW", "ShowWindow", "wsprintfW",
+}
+XP_IMPORTS["shell32.dll"] |= {"ExtractIconExW", "SHGetSpecialFolderPathW", "ShellExecuteExW"}
+XP_IMPORTS["ole32.dll"] |= {"CoCreateInstance"}
+XP_IMPORTS["gdi32.dll"] = {
+    "CreateFontIndirectW", "CreateSolidBrush", "DeleteObject", "GetDeviceCaps", "SelectObject", "SetBkMode",
+    "SetTextColor", "TextOutW",
+}
+XP_IMPORTS["advapi32.dll"] = {
+    "RegCloseKey", "RegCreateKeyExW", "RegDeleteKeyW", "RegEnumKeyExW", "RegOpenKeyExW", "RegQueryValueExW",
+    "RegSetValueExW",
+}
+XP_IMPORTS["comctl32.dll"] = {"InitCommonControls", "#17"}
 
 
 def check(path: str) -> list[str]:
