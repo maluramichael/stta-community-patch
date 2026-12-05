@@ -110,6 +110,8 @@ pwsh tools/build.ps1 -Version 0.1
 
 This builds `dinput.dll`, `sttapatch.exe` and `sttasetup.exe`, runs the tests and `tools/check_xp.py`, and writes `build/sttafix-0.1.zip` plus the single-file setup `build/sttafix-setup-0.1.exe`. Creating the deltas needs your own game files (an install of 1.0 plus the extracted patches 1.1 and Nvidia, paths as script parameters). Without them you get the binaries only, and the setup can only handle installs that already have the Nvidia patch.
 
+`pwsh tools/build-setup.ps1 -Version 0.3.0` builds the same without game files: it downloads the deltas from release 0.2.0 (they depend only on the original game files, not on our code) and checks them by SHA256. GitHub Actions runs exactly this on every push to `master` and attaches setup and package to the run (`.github/workflows/build.yml`). A tag `v*`, set with `tools/release.ps1 -Version x.y.z`, publishes a release with both files.
+
 Windows XP support without the old `v141_xp` toolset: all binaries skip the C runtime (own entry point, Win32 only), target subsystem 5.01 and import only functions that exist on Windows 2000/XP. `tools/check_xp.py` enforces that after every build.
 
 ## Running the game on Windows 10/11 for testing
