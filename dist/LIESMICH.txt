@@ -32,13 +32,20 @@ Installieren
 
 Danach startest du das Spiel über die Verknüpfung "Starship Troopers (Community Patch)" auf dem
 Desktop oder über sttalauncher.exe im Spielordner. Im Launcher stellst du Auflösung, Farbtiefe,
-Vollbild, Sprache und "Intro überspringen" ein, "Play" startet das Spiel.
+Anzeige (Fenster, randlos oder Vollbild), Skalierung, Sprache und "Intro überspringen" ein,
+"Play" startet das Spiel. Alt+Enter schaltet im Spiel zwischen Fenster und Vollbild um, das
+Spiel merkt sich die Wahl für den nächsten Start.
 
 Liegt das Spiel in C:\Programme, fragt Windows beim Installieren nach Administratorrechten.
 
-Windows 10 und 11: Das Spiel selbst startet dort nur mit einem DirectDraw-Wrapper wie dgVoodoo2
-(ohne meldet es "Reinstall Required"). Der Patch bringt keinen mit. Die DLLs des Wrappers wie
-in dessen Anleitung in den Spielordner legen.
+Windows 8, 10 und 11: Das Spiel selbst startet dort nur mit einem DirectDraw-Wrapper (ohne meldet
+es "Reinstall Required"). Das Setup legt dgVoodoo2 von Dege (dege.fw.hu) dazu: unveränderte
+DDraw.dll und D3DImm.dll und eine dgVoodoo.conf für dieses Spiel. Liegt schon eine DDraw.dll im
+Spielordner, bleibt sie, wie sie ist. Die Deinstallation entfernt dgVoodoo2 wieder.
+
+Skalierung "Sharp" vergrößert das Bild um einen ganzzahligen Faktor mit schwarzen Rändern,
+"Smooth" füllt den Bildschirm, so weit es das Seitenverhältnis erlaubt. Die Maus bleibt im Bild,
+solange das Spiel den Fokus hat (im Fenster nach dem ersten Klick), und ist bei Alt+Tab wieder frei.
 
 
 Deinstallieren

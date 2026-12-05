@@ -27,7 +27,9 @@ XP_IMPORTS = {
     "user32.dll": {"GetClientRect", "GetCursorPos", "ScreenToClient", "wvsprintfA", "wvsprintfW",
                    # dinput.dll: Maus einfangen, Fensterprozedur, alle seit Windows 2000
                    "CallWindowProcA", "ClientToScreen", "ClipCursor", "EqualRect", "GetClipCursor",
-                   "GetForegroundWindow", "IsIconic", "SetWindowLongA"},
+                   "GetForegroundWindow", "IsIconic", "SetWindowLongA", "GetWindowRect", "GetSystemMetrics",
+                   "SetWindowPos", "SetForegroundWindow", "IsWindow",
+                   "AdjustWindowRectEx", "GetWindowLongA", "SetRect", "SystemParametersInfoA"},
     "shell32.dll": {"CommandLineToArgvW", "SHBrowseForFolderW", "SHGetPathFromIDListW"},
     "ole32.dll": {"CoInitialize", "CoTaskMemFree"},
 }

@@ -31,14 +31,21 @@ Install
 3. Click "Install".
 
 Then start the game with the desktop shortcut "Starship Troopers (Community Patch)" or with
-sttalauncher.exe in the game folder. The launcher sets resolution, colour depth, full screen,
-language and "Skip intro movies". "Play" starts the game.
+sttalauncher.exe in the game folder. The launcher sets resolution, colour depth, display mode
+(window, borderless or full screen), scaling, language and "Skip intro movies". "Play" starts
+the game. Alt+Enter switches between window and full screen while playing, and the game keeps
+the choice for the next start.
 
 If the game is in C:\Program Files, Windows asks for administrator rights during install.
 
-Windows 10 and 11: the game itself needs a DirectDraw wrapper such as dgVoodoo2 to start
-(without it, it reports "Reinstall Required"). The patch does not include one. Put the
-wrapper DLLs into the game folder as its documentation describes.
+Windows 8, 10 and 11: the game itself needs a DirectDraw wrapper to start (without it, it
+reports "Reinstall Required"). The setup adds dgVoodoo2 by Dege (dege.fw.hu), unmodified
+DDraw.dll and D3DImm.dll plus a dgVoodoo.conf for this game. If the game folder already has
+a DDraw.dll, the setup leaves it alone. Uninstalling removes dgVoodoo2 again.
+
+Scaling "Sharp" enlarges the picture by a whole-number factor with black borders, "Smooth"
+fills the screen as far as the aspect ratio allows. The mouse stays inside the picture while
+the game has the focus (in window mode after the first click) and is free again on Alt+Tab.
 
 
 Uninstall

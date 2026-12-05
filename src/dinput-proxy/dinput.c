@@ -17,10 +17,18 @@
  *     c0000095 ab, wenn QueryPerformanceFrequency über 2^31 liegt (XP mit TSC als QPC) oder der TSC
  *     über 4,29 GHz taktet. Ersetzt durch eine überlauffreie Rechnung (cpu_speed.h).
  *
+ *  6. Anzeige mit dgVoodoo (liest dgVoodoo.conf im Spielordner): Cursor auf das skalierte Bild statt auf
+ *     die ganze Client-Fläche abbilden (schwarze Ränder), Maus im Bild einfangen (randlos/Vollbild sofort,
+ *     im Fenster nach einem Klick, frei bei Fokusverlust), Alt+Enter-Modus in der Registry merken,
+ *     Prozess DPI-bewusst. Siehe docs/anzeige.md.
+ *
  * Gepatcht wird nur, wenn an allen Stellen die erwarteten Bytes stehen (bekannte Exe 1.1 oder Nvidia).
  * Sonst bleibt alles unverändert. Protokoll: sttafix.log im Spielordner.
  *
  * Mit STTAFIX_TEXT=0 bleibt der Text-Fix aus (Vergleichsbilder, Fehlersuche).
+ *
+ * STTAFIX_BACKGROUND=1: Testlauf, Fenster hinter alle anderen, Maus nie einfangen, Alt+Enter nicht merken.
+ * STTAFIX_DIAG=1: Fenster, Bildlage und Cursor jede Sekunde nach sttafix.log.
  *
  * Test-Modus (nur mit Umgebungsvariable STTAFIX_TEST=1): Steht in sttafix-input.txt im Spielordner
  * "x y" oder "x y klick", wird der Spielcursor auf x,y (Spielkoordinaten) gesetzt, bei "klick" mit
@@ -91,6 +99,9 @@ static void_fn orig_mouse_read;
 static char game_dir[MAX_PATH];
 static int test_mode;
 static int text_fix = 1;
+static int background;      /* STTAFIX_BACKGROUND: Testlauf hinter allen Fenstern, Maus nie einfangen */
+static HWND start_foreground;   /* im Hintergrundmodus: Fenster, das beim Laden vorn war */
+static int diag;            /* STTAFIX_DIAG: Fenster, Bildlage und Cursor jede Sekunde ins Log */
 static int fit_mode;        /* FIT_* aus cursor_map.h, aus dgVoodoo.conf */
 static int altenter_saves;  /* dgVoodoo schaltet mit Alt+Enter um: Modus in der Registry mitschreiben */
 
@@ -219,6 +230,7 @@ static void apply_test_input(int *dev)
 static WNDPROC orig_wndproc;
 static HWND hooked_hwnd;
 static int clipped;
+static int armed;   /* im Fenster erst nach einem Klick ins Bild einfangen, Titelleiste bleibt nutzbar */
 
 static void release_clip(void)
 {
@@ -244,20 +256,61 @@ static void toggle_saved_fullscreen(void)
 
 static LRESULT CALLBACK game_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    if ((msg == WM_ACTIVATEAPP && !wp) || msg == WM_KILLFOCUS || (msg == WM_ACTIVATE && LOWORD(wp) == WA_INACTIVE))
+    if ((msg == WM_ACTIVATEAPP && !wp) || msg == WM_KILLFOCUS || (msg == WM_ACTIVATE && LOWORD(wp) == WA_INACTIVE) ||
+        msg == WM_ENTERSIZEMOVE) {
         release_clip();
-    if (msg == WM_SYSKEYDOWN && wp == VK_RETURN && (lp & (1 << 29)) && !(lp & (1 << 30)) && altenter_saves) {
+        armed = 0;
+    }
+    if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) armed = 1;
+    if (msg == WM_SYSKEYDOWN && wp == VK_RETURN && (lp & (1 << 29)) && !(lp & (1 << 30)) && altenter_saves && !background) {
         release_clip();
+        armed = 0;
         toggle_saved_fullscreen();
     }
     return CallWindowProcA(orig_wndproc, hwnd, msg, wp, lp);
+}
+
+/* randlos oder Vollbild: Fenster deckt seinen Monitor ab, dann sofort einfangen (kein Klick nötig) */
+static int covers_monitor(HWND hwnd)
+{
+    RECT w;
+    return GetWindowRect(hwnd, &w) && w.left <= 0 && w.top <= 0 &&
+           w.right >= GetSystemMetrics(SM_CXSCREEN) && w.bottom >= GetSystemMetrics(SM_CYSCREEN);
+}
+
+/* Fenstermodus: Das Spiel legt sein Fenster (ohne Rahmen) so groß an, als hätte es einen Rahmen, unter
+   dgVoodoo 662x566 für 640x480 bei 150 %, das Bild wird verzerrt gestreckt. Wir setzen die Fläche auf
+   ein Vielfaches der Spielauflösung, so groß wie es in den Arbeitsbereich passt: scharf ganzzahlig, weich
+   mit Seitenverhältnis. Einmal je Spielauflösung (das Menü läuft in 640x480, der Einsatz in der gewählten). */
+static void size_window(HWND hwnd, int game_w, int game_h)
+{
+    static int done_w, done_h;
+    RECT wa, r;
+    int x, y, w, h;
+    DWORD style, ex;
+    if (game_w <= 0 || game_h <= 0 || (game_w == done_w && game_h == done_h)) return;
+    done_w = game_w;
+    done_h = game_h;
+    if (!SystemParametersInfoA(SPI_GETWORKAREA, 0, &wa, 0)) return;
+    style = (DWORD)GetWindowLongA(hwnd, GWL_STYLE);
+    ex = (DWORD)GetWindowLongA(hwnd, GWL_EXSTYLE);
+    SetRect(&r, 0, 0, 0, 0);
+    AdjustWindowRectEx(&r, style, FALSE, ex);   /* Rahmenbreite, beim rahmenlosen Fenster 0 */
+    image_rect(fit_mode == FIT_ASPECT || fit_mode == FIT_STRETCH ? FIT_ASPECT : FIT_INTEGER, game_w, game_h,
+               (wa.right - wa.left) - (r.right - r.left), (wa.bottom - wa.top) - (r.bottom - r.top), &x, &y, &w, &h);
+    if (w > (wa.right - wa.left) || h > (wa.bottom - wa.top)) return;   /* passt nicht: lassen, wie es ist */
+    w += r.right - r.left;
+    h += r.bottom - r.top;
+    SetWindowPos(hwnd, NULL, wa.left + ((wa.right - wa.left) - w) / 2, wa.top + ((wa.bottom - wa.top) - h) / 2, w, h,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+    log_line("sttafix: Fenster für %dx%d auf %dx%d gesetzt", game_w, game_h, w, h);
 }
 
 static void update_clip(HWND hwnd, const RECT *img)
 {
     RECT want, cur;
     POINT tl, br;
-    if (GetForegroundWindow() != hwnd || IsIconic(hwnd)) {
+    if (background || GetForegroundWindow() != hwnd || IsIconic(hwnd) || (!armed && !covers_monitor(hwnd))) {
         release_clip();
         return;
     }
@@ -283,23 +336,45 @@ static void __cdecl mouse_read_hook(void)
         hooked_hwnd = hwnd;
         orig_wndproc = (WNDPROC)SetWindowLongA(hwnd, GWL_WNDPROC, (LONG)game_wndproc);
         if (!orig_wndproc) hooked_hwnd = NULL;
+        if (background) SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+    }
+    /* Hintergrund: Holt sich das Spiel (oder dgVoodoo) den Vordergrund, geht er an das Fenster zurück, das
+       beim Start vorn war. Das darf ein Prozess, solange er selbst vorn ist. */
+    if (background && hwnd && GetForegroundWindow() == hwnd && start_foreground && IsWindow(start_foreground)) {
+        SetForegroundWindow(start_foreground);
+        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
     }
     for (i = 0; i < n; i++) {
         int *dev = ((dev_at_fn)layout->dev_at)(i);
-        int x, y, w, h;
+        int x, y, w, h, full;
         if (!dev || dev[0] != 1) continue;   /* nur die Maus */
         if (test_mode) {
             /* im Test-Modus bleibt der Cursor, wo die Testdatei ihn hinsetzt */
             apply_test_input(dev);
             continue;
         }
-        if (!hwnd || !GetCursorPos(&pt) || !ScreenToClient(hwnd, &pt) || !GetClientRect(hwnd, &rc)) continue;
-        image_rect(fit_mode, dev[F_W], dev[F_H], rc.right, rc.bottom, &x, &y, &w, &h);
+        if (!hwnd) continue;
+        full = covers_monitor(hwnd);
+        if (!full) size_window(hwnd, dev[F_W], dev[F_H]);
+        if (!GetCursorPos(&pt) || !ScreenToClient(hwnd, &pt) || !GetClientRect(hwnd, &rc)) continue;
+        /* im Fenster streckt dgVoodoo das Bild immer auf die ganze Fläche (gemessen), ScalingMode gilt nur
+           randlos und im Vollbild */
+        image_rect(full ? fit_mode : FIT_STRETCH, dev[F_W], dev[F_H], rc.right, rc.bottom, &x, &y, &w, &h);
         cursor_map(pt.x - x, pt.y - y, w, h, dev[F_MIN_X], dev[F_MIN_Y], dev[F_W], dev[F_H], &dev[F_X], &dev[F_Y]);
         /* Bild größer als die Fläche (Faktor 1 passt nicht): auf die sichtbare Fläche klemmen */
         img.left = x > 0 ? x : 0; img.top = y > 0 ? y : 0;
         img.right = x + w < rc.right ? x + w : rc.right; img.bottom = y + h < rc.bottom ? y + h : rc.bottom;
         if (hooked_hwnd == hwnd) update_clip(hwnd, &img);
+        if (diag) {
+            static DWORD last;
+            RECT wr;
+            if (GetTickCount() - last >= 1000 && GetWindowRect(hwnd, &wr)) {
+                last = GetTickCount();
+                log_line("diag: Fenster %d,%d-%d,%d, Client %dx%d, Spiel %dx%d, Bild %d,%d %dx%d, Cursor Client %d,%d -> Spiel %d,%d, "
+                         "vorn %d, eingefangen %d", wr.left, wr.top, wr.right, wr.bottom, rc.right, rc.bottom, dev[F_W], dev[F_H],
+                         x, y, w, h, pt.x, pt.y, dev[F_X] - dev[F_MIN_X], dev[F_Y] - dev[F_MIN_Y], GetForegroundWindow() == hwnd, clipped);
+            }
+        }
     }
 }
 
@@ -335,6 +410,12 @@ static void install_patches(void)
     for (p = game_dir; *p; p++) if (*p == '\\') slash = p;
     if (slash) slash[1] = 0;
     test_mode = GetEnvironmentVariableA("STTAFIX_TEST", NULL, 0) > 0;
+    diag = GetEnvironmentVariableA("STTAFIX_DIAG", NULL, 0) > 0;
+    {
+        char v[8] = "";
+        background = GetEnvironmentVariableA("STTAFIX_BACKGROUND", v, sizeof v) > 0 && lstrcmpA(v, "0") != 0;
+        if (background) start_foreground = GetForegroundWindow();
+    }
     {
         char v[8] = "";
         GetEnvironmentVariableA("STTAFIX_TEXT", v, sizeof v);
