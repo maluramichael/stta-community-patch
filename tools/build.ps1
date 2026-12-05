@@ -1,13 +1,15 @@
 # Baut dinput.dll, sttapatch.exe und sttasetup.exe (32 Bit, XP SP3), testet sie und schnürt das Paket
 # build/sttafix-<version>.zip sowie das einzelne Setup build/sttafix-setup-<version>.exe.
 #   pwsh tools/build.ps1 [-Version 0.1] [-Base10 <1.0-Installation>] [-Patch11 <Patch 1.1>] [-Nvidia <Nvidia-Patch>]
-# Ohne die Spieldateien (Base10, Patch11, Nvidia) entstehen nur die Binaries, kein Paket: Die Deltas brauchen
-# die Originale. Voraussetzung: Visual Studio 2022 mit C++ (Win32), CMake, uv.
+#   pwsh tools/build.ps1 -Version 0.3.0 -DataDir <Ordner mit *.dlt>   (ohne Spieldateien, so baut die CI)
+# Ohne Spieldateien und ohne -DataDir entstehen nur die Binaries, kein Paket: Die Deltas brauchen die Originale.
+# -DataDir nimmt fertige Deltas (tools/build-setup.ps1 lädt sie aus dem Release 0.2.0), patch_table.h muss passen. Voraussetzung: Visual Studio 2022 mit C++ (Win32), CMake, uv.
 param(
     [string]$Version = 'dev',
     [string]$Base10 = 'D:\Games\stta\base10',
     [string]$Patch11 = "$PSScriptRoot\..\work\v1.1",
     [string]$Nvidia = "$PSScriptRoot\..\work\nvidia",
+    [string]$DataDir = '',
     # dgVoodoo2 2.87.6, Ordner MS\x86 aus dem Original-Zip (dege.fw.hu). Fehlt er, kommt das Setup ohne dgVoodoo.
     [string]$DgVoodoo = "$PSScriptRoot\..\work\dgvoodoo\zip\MS\x86"
 )
@@ -25,7 +27,11 @@ function Invoke-Step([string]$what, [scriptblock]$cmd) {
 $haveGame = (Test-Path "$Base10\StarshipTroopers.exe") -and (Test-Path "$Patch11\StarshipTroopers.exe") -and (Test-Path "$Nvidia\StarshipTroopers.exe")
 if (Test-Path $pkg) { Remove-Item -Recurse -Force $pkg }
 New-Item -ItemType Directory -Force "$pkg\data" | Out-Null
-if ($haveGame) {
+if ($DataDir) {
+    if (-not (Get-ChildItem "$DataDir\*.dlt" -ErrorAction SilentlyContinue)) { throw "Keine Deltas in $DataDir" }
+    Copy-Item "$DataDir\*.dlt" "$pkg\data"
+    $haveGame = $true   # weiter wie mit Spieldateien: Setup mit Deltas, Paket
+} elseif ($haveGame) {
     # schreibt auch src/patcher/patch_table.h (Hashes), deshalb vor dem Build
     Invoke-Step 'Deltas erzeugen' { uv run -q "$root\tools\make_patch.py" --base10 $Base10 --p11 $Patch11 --nv $Nvidia --out "$pkg\data" }
 }

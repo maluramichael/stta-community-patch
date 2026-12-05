@@ -1,0 +1,66 @@
+# Baut dinput.dll, Patcher und Setup bei jedem Push nach master und hängt Setup und Paket als Artefakt an; ein
+# Tag v* legt ein GitHub-Release damit an. Vorlage: re-playbook/templates/.github/workflows/build.yml
+# (HANDBUCH.md Abschnitt 13). Anders als die Vorlage: kein v141_xp (der Patch baut mit dem normalen VS-2022-
+# Toolset ohne C-Laufzeit, tools/check_xp.py prüft die Importe), uv für check_xp.py, Ausgaben in build/.
+# Lokal baut tools/build-setup.ps1 dasselbe, Tags setzt tools/release.ps1.
+name: build
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+    paths-ignore: ["docs/**", "**.md"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # nur für gh release create beim Tag
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROJECT: sttafix  # build/sttafix-setup-<version>.exe und build/sttafix-<version>.zip
+
+jobs:
+  build:
+    # windows-2022 hat Visual Studio 2022 (Generator "Visual Studio 17 2022"), windows-latest ist Server 2025
+    # mit Visual Studio 2026 (HANDBUCH.md Abschnitt 13).
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      # Version: beim Tag v1.2.3 "1.2.3", sonst "dev-<commit>". Deltas aus dem Release 0.2.0 und dgVoodoo2 lädt
+      # tools/build-setup.ps1 (SHA256 festgenagelt), Spieldateien gibt es hier nicht.
+      - name: Setup bauen, Tests, XP-Prüfung
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          pwsh -File tools/build-setup.ps1 -Version $version
+          if ($LASTEXITCODE -ne 0) { throw "tools/build-setup.ps1 fehlgeschlagen" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PROJECT }}-setup-${{ env.VERSION }}
+          path: |
+            build/${{ env.PROJECT }}-setup-${{ env.VERSION }}.exe
+            build/${{ env.PROJECT }}-${{ env.VERSION }}.zip
+          if-no-files-found: error
+
+      - name: Release anlegen
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = "tools/release-notes.md"
+          # nicht als if-Ausdruck zuweisen: ein Element wird zum String und @noteArgs zerlegt ihn (re-sacredgold)
+          $noteArgs = @("--generate-notes")
+          if (Test-Path $notes) { $noteArgs = @("--notes-file", $notes) }
+          gh release create $env:GITHUB_REF_NAME "build/$env:PROJECT-setup-$env:VERSION.exe" "build/$env:PROJECT-$env:VERSION.zip" --title "STTA Community Patch $env:VERSION" @noteArgs
+          if ($LASTEXITCODE -ne 0) { throw "gh release create fehlgeschlagen" }
