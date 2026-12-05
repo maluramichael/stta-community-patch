@@ -745,7 +745,10 @@ static int dgv_save(int mode, int sharp)
     HeapFree(GetProcessHeap(), 0, old);
     n = len;
     dgv_set(buf, &n, len + 1024, "FullScreenMode", mode == MODE_FULLSCREEN ? "true" : "false");
-    dgv_set(buf, &n, len + 1024, "WindowedAttributes", mode == MODE_BORDERLESS ? "borderless,fullscreensize" : "");
+    /* bei Vollbild unverändert: Alt+Enter aus randlos landet im Vollbild (Registry "Full Screen" = 1), randlos
+       soll dann beim Zurückschalten erhalten bleiben */
+    if (mode != MODE_FULLSCREEN)
+        dgv_set(buf, &n, len + 1024, "WindowedAttributes", mode == MODE_BORDERLESS ? "borderless,fullscreensize" : "");
     dgv_set(buf, &n, len + 1024, "CenterAppWindow", "true");
     dgv_set(buf, &n, len + 1024, "KeepWindowAspectRatio", "true");
     dgv_set(buf, &n, len + 1024, "CaptureMouse", "true");

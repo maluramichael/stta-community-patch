@@ -33,8 +33,8 @@ Installieren
 Danach startest du das Spiel über die Verknüpfung "Starship Troopers (Community Patch)" auf dem
 Desktop oder über sttalauncher.exe im Spielordner. Im Launcher stellst du Auflösung, Farbtiefe,
 Anzeige (Fenster, randlos oder Vollbild), Skalierung, Sprache und "Intro überspringen" ein,
-"Play" startet das Spiel. Alt+Enter schaltet im Spiel zwischen Fenster und Vollbild um, das
-Spiel merkt sich die Wahl für den nächsten Start.
+"Play" startet das Spiel. Alt+Enter schaltet im Spiel auf Vollbild und zurück ins Fenster (bzw.
+randlose Fenster), das Spiel merkt sich die Wahl für den nächsten Start.
 
 Liegt das Spiel in C:\Programme, fragt Windows beim Installieren nach Administratorrechten.
 
