@@ -33,8 +33,8 @@ Install
 Then start the game with the desktop shortcut "Starship Troopers (Community Patch)" or with
 sttalauncher.exe in the game folder. The launcher sets resolution, colour depth, display mode
 (window, borderless or full screen), scaling, language and "Skip intro movies". "Play" starts
-the game. Alt+Enter switches between window and full screen while playing, and the game keeps
-the choice for the next start.
+the game. Alt+Enter switches to full screen and back to the window (or borderless window)
+while playing, and the game keeps the choice for the next start.
 
 If the game is in C:\Program Files, Windows asks for administrator rights during install.
 

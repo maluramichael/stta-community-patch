@@ -282,15 +282,16 @@ static int covers_monitor(HWND hwnd)
    dgVoodoo 662x566 für 640x480 bei 150 %, das Bild wird verzerrt gestreckt. Wir setzen die Fläche auf
    ein Vielfaches der Spielauflösung, so groß wie es in den Arbeitsbereich passt: scharf ganzzahlig, weich
    mit Seitenverhältnis. Einmal je Spielauflösung (das Menü läuft in 640x480, der Einsatz in der gewählten). */
+static int size_done_w, size_done_h, was_full;
+
 static void size_window(HWND hwnd, int game_w, int game_h)
 {
-    static int done_w, done_h;
     RECT wa, r;
     int x, y, w, h;
     DWORD style, ex;
-    if (game_w <= 0 || game_h <= 0 || (game_w == done_w && game_h == done_h)) return;
-    done_w = game_w;
-    done_h = game_h;
+    if (game_w <= 0 || game_h <= 0 || (game_w == size_done_w && game_h == size_done_h)) return;
+    size_done_w = game_w;
+    size_done_h = game_h;
     if (!SystemParametersInfoA(SPI_GETWORKAREA, 0, &wa, 0)) return;
     style = (DWORD)GetWindowLongA(hwnd, GWL_STYLE);
     ex = (DWORD)GetWindowLongA(hwnd, GWL_EXSTYLE);
@@ -332,7 +333,7 @@ static void __cdecl mouse_read_hook(void)
     orig_mouse_read();
     n = ((int_fn)layout->dev_count)();
     hwnd = ((hwnd_fn)layout->game_hwnd)();
-    if (hwnd && hwnd != hooked_hwnd && !test_mode) {
+    if (hwnd && hwnd != hooked_hwnd) {
         hooked_hwnd = hwnd;
         orig_wndproc = (WNDPROC)SetWindowLongA(hwnd, GWL_WNDPROC, (LONG)game_wndproc);
         if (!orig_wndproc) hooked_hwnd = NULL;
@@ -347,15 +348,28 @@ static void __cdecl mouse_read_hook(void)
     for (i = 0; i < n; i++) {
         int *dev = ((dev_at_fn)layout->dev_at)(i);
         int x, y, w, h, full;
-        if (!dev || dev[0] != 1) continue;   /* nur die Maus */
+        if (!dev || dev[0] != 1 || !hwnd) continue;   /* nur die Maus */
+        full = covers_monitor(hwnd);
+        if (full) {
+            was_full = 1;
+        } else {
+            if (was_full) size_done_w = size_done_h = 0;   /* zurück aus dem Vollbild: Größe neu setzen */
+            was_full = 0;
+            size_window(hwnd, dev[F_W], dev[F_H]);
+        }
         if (test_mode) {
             /* im Test-Modus bleibt der Cursor, wo die Testdatei ihn hinsetzt */
             apply_test_input(dev);
+            if (diag && GetClientRect(hwnd, &rc)) {
+                static DWORD last_t;
+                if (GetTickCount() - last_t >= 1000) {
+                    last_t = GetTickCount();
+                    log_line("diag: Test-Modus, Client %dx%d, Spiel %dx%d, Cursor Spiel %d,%d", rc.right, rc.bottom,
+                             dev[F_W], dev[F_H], dev[F_X] - dev[F_MIN_X], dev[F_Y] - dev[F_MIN_Y]);
+                }
+            }
             continue;
         }
-        if (!hwnd) continue;
-        full = covers_monitor(hwnd);
-        if (!full) size_window(hwnd, dev[F_W], dev[F_H]);
         if (!GetCursorPos(&pt) || !ScreenToClient(hwnd, &pt) || !GetClientRect(hwnd, &rc)) continue;
         /* im Fenster streckt dgVoodoo das Bild immer auf die ganze Fläche (gemessen), ScalingMode gilt nur
            randlos und im Vollbild */
