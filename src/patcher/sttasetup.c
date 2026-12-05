@@ -75,6 +75,7 @@ static void say(const wchar_t *fmt, ...)
 }
 
 #include "patchcore.h"
+#include "dgvconf.h"
 #include "payload.h"
 
 static unsigned char *pkg_load(const wchar_t *name, DWORD *len)
@@ -669,6 +670,62 @@ static void collect_modes(void)
     }
 }
 
+/* Anzeige über dgVoodoo2 (Windows 10/11): liegen DDraw.dll und dgVoodoo.conf im Spielordner, schreibt der
+   Launcher Modus und Skalierung in die Conf. Ohne dgVoodoo (XP nativ) gibt es nur Fenster und Vollbild
+   über den Registry-Wert des Spiels. */
+enum { MODE_WINDOW, MODE_BORDERLESS, MODE_FULLSCREEN };
+static const wchar_t *mode_name[] = { L"Window", L"Borderless", L"Full screen" };
+static int has_dgv;
+
+static unsigned char *dgv_load(DWORD *len)
+{
+    wchar_t path[MAX_PATH];
+    return join(path, game_dir, L"dgVoodoo.conf") ? read_file(path, len) : NULL;
+}
+
+static void dgv_detect(void)
+{
+    wchar_t path[MAX_PATH];
+    has_dgv = join(path, game_dir, L"DDraw.dll") && file_exists(path) && join(path, game_dir, L"dgVoodoo.conf") && file_exists(path);
+}
+
+/* Werte für dgVoodoo 2.8x (Doku: dege.fw.hu/dgVoodoo2/ReadmeGeneral, Kommentare in dgVoodoo.conf):
+   - randlos = Fenster mit "borderless,fullscreensize": so groß wie der Monitor, Bild darin skaliert.
+     "fake fullscreen" kann laut Doku nicht zentriert skalieren, deshalb nicht das.
+   - scharf = ScalingMode centered + ImageScaleFactor 0 (größter ganzzahliger Faktor, Pixel verdoppelt),
+     Rest schwarz. weich = stretched_ar, bilinear, Seitenverhältnis bleibt, Rest schwarz.
+   - CaptureMouse an, Alt+Enter schaltet um (dinput.dll merkt sich den Modus). */
+static int dgv_save(int mode, int sharp)
+{
+    wchar_t path[MAX_PATH];
+    DWORD len = 0;
+    unsigned long n;
+    unsigned char *old = dgv_load(&len);
+    char *buf;
+    int ok;
+    if (!old) return 0;
+    buf = HeapAlloc(GetProcessHeap(), 0, len + 1024);
+    if (!buf) {
+        HeapFree(GetProcessHeap(), 0, old);
+        return 0;
+    }
+    CopyMemory(buf, old, len);
+    HeapFree(GetProcessHeap(), 0, old);
+    n = len;
+    dgv_set(buf, &n, len + 1024, "FullScreenMode", mode == MODE_FULLSCREEN ? "true" : "false");
+    dgv_set(buf, &n, len + 1024, "WindowedAttributes", mode == MODE_BORDERLESS ? "borderless,fullscreensize" : "");
+    dgv_set(buf, &n, len + 1024, "CenterAppWindow", "true");
+    dgv_set(buf, &n, len + 1024, "KeepWindowAspectRatio", "true");
+    dgv_set(buf, &n, len + 1024, "CaptureMouse", "true");
+    dgv_set(buf, &n, len + 1024, "ScalingMode", sharp ? "centered" : "stretched_ar");
+    dgv_set(buf, &n, len + 1024, "ImageScaleFactor", sharp ? "0" : "1");
+    dgv_set(buf, &n, len + 1024, "Resampling", sharp ? "pointsampled" : "bilinear");
+    dgv_set(buf, &n, len + 1024, "DisableAltEnterToToggleScreenMode", "false");
+    ok = join(path, game_dir, L"dgVoodoo.conf") && write_file(path, (unsigned char *)buf, n);
+    HeapFree(GetProcessHeap(), 0, buf);
+    return ok;
+}
+
 static void launcher_init(HWND dlg)
 {
     wchar_t buf[64], path[MAX_PATH], cur[8];
@@ -688,7 +745,32 @@ static void launcher_init(HWND dlg)
     SendDlgItemMessageW(dlg, IDC_BPP, CB_ADDSTRING, 0, (LPARAM)L"16-bit");
     SendDlgItemMessageW(dlg, IDC_BPP, CB_ADDSTRING, 0, (LPARAM)L"32-bit");
     SendDlgItemMessageW(dlg, IDC_BPP, CB_SETCURSEL, bpp == 16 ? 0 : 1, 0);
-    CheckDlgButton(dlg, IDC_FULLSCREEN, bts_dword(BTS_PREFS, L"Full Screen", 1) ? BST_CHECKED : BST_UNCHECKED);
+    {
+        /* Modus: Registry-Wert des Spiels, randlos erkennt man an der dgVoodoo.conf */
+        DWORD len = 0;
+        unsigned char *conf;
+        char v[64];
+        int mode = bts_dword(BTS_PREFS, L"Full Screen", 1) ? MODE_FULLSCREEN : MODE_WINDOW, sharp = 1;
+        dgv_detect();
+        if (has_dgv && (conf = dgv_load(&len)) != NULL) {
+            if (mode == MODE_WINDOW && dgv_get((char *)conf, len, "WindowedAttributes", v, sizeof v) && lstrlenA(v) > 0)
+                mode = MODE_BORDERLESS;
+            sharp = dgv_get((char *)conf, len, "ScalingMode", v, sizeof v) && !lstrcmpA(v, "centered") &&
+                    dgv_get((char *)conf, len, "ImageScaleFactor", v, sizeof v) && !lstrcmpA(v, "0");
+            HeapFree(GetProcessHeap(), 0, conf);
+        }
+        for (i = 0; i < 3; i++) {
+            LRESULT item;
+            if (i == MODE_BORDERLESS && !has_dgv) continue;
+            item = SendDlgItemMessageW(dlg, IDC_MODE, CB_ADDSTRING, 0, (LPARAM)mode_name[i]);
+            SendDlgItemMessageW(dlg, IDC_MODE, CB_SETITEMDATA, item, i);
+            if (i == mode) SendDlgItemMessageW(dlg, IDC_MODE, CB_SETCURSEL, item, 0);
+        }
+        SendDlgItemMessageW(dlg, IDC_SCALE, CB_ADDSTRING, 0, (LPARAM)L"Sharp");
+        SendDlgItemMessageW(dlg, IDC_SCALE, CB_ADDSTRING, 0, (LPARAM)L"Smooth");
+        SendDlgItemMessageW(dlg, IDC_SCALE, CB_SETCURSEL, sharp ? 0 : 1, 0);
+        EnableWindow(GetDlgItem(dlg, IDC_SCALE), has_dgv);
+    }
 
     /* nur Sprachen anbieten, deren localedata-Datei Text enthält: Die englische CD bringt ger, fre und spa
        als leere Vorlagen mit (1002 Zeilen "lineN=" ohne Text), damit hätte das Spiel keine Menütexte */
@@ -721,6 +803,8 @@ static int launcher_save(HWND dlg)
     DWORD m = r >= 0 && r < n_modes ? modes[r] : (1024 << 16 | 768);
     DWORD bpp = SendDlgItemMessageW(dlg, IDC_BPP, CB_GETCURSEL, 0, 0) == 0 ? 16 : 32;
     DWORD nomovies = IsDlgButtonChecked(dlg, IDC_NOMOVIES) == BST_CHECKED;
+    int mi = (int)SendDlgItemMessageW(dlg, IDC_MODE, CB_GETCURSEL, 0, 0);
+    int mode = mi >= 0 ? (int)SendDlgItemMessageW(dlg, IDC_MODE, CB_GETITEMDATA, mi, 0) : MODE_FULLSCREEN;
     struct bts_value v[16];
     wchar_t s[80];
     HKEY k;
@@ -729,7 +813,7 @@ static int launcher_save(HWND dlg)
     bts_add(v, &n, BTS_PREFS, L"Height", m & 0xffff, NULL);
     bts_add(v, &n, BTS_PREFS, L"BPP", bpp, NULL);
     bts_add(v, &n, BTS_PREFS, L"TBPP", bpp, NULL);
-    bts_add(v, &n, BTS_PREFS, L"Full Screen", IsDlgButtonChecked(dlg, IDC_FULLSCREEN) == BST_CHECKED, NULL);
+    bts_add(v, &n, BTS_PREFS, L"Full Screen", mode == MODE_FULLSCREEN, NULL);
     if (l >= 0)
         bts_add(v, &n, L"Locale", L"CurrentLocale", 0, lang_code[SendDlgItemMessageW(dlg, IDC_LANG, CB_GETITEMDATA, l, 0)]);
     /* Werte, die sonst nur das Konfigurationsprogramm des Spiels anlegt. Fehlen sie, meldet das Spiel
@@ -749,6 +833,8 @@ static int launcher_save(HWND dlg)
         reg_set_dword(k, L"NoMovies", nomovies);
         RegCloseKey(k);
     }
+    if (has_dgv && !dgv_save(mode, SendDlgItemMessageW(dlg, IDC_SCALE, CB_GETCURSEL, 0, 0) == 0))
+        MessageBoxW(dlg, L"Could not update dgVoodoo.conf in the game folder.", TITLE, MB_ICONWARNING);
     if (bts_write(v, n)) return 1;
     MessageBoxW(dlg, L"Could not save the settings. On Windows XP this needs an administrator account.", TITLE, MB_ICONERROR);
     return 0;

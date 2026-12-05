@@ -9,7 +9,8 @@
 #define IDC_UNINSTALL   1006
 #define IDC_RES         1010
 #define IDC_BPP         1011
-#define IDC_FULLSCREEN  1012
+#define IDC_MODE        1012
 #define IDC_LANG        1013
 #define IDC_NOMOVIES    1014
+#define IDC_SCALE       1015
 /* Payload (RCDATA) ab 2000, Namen in payload.h */
