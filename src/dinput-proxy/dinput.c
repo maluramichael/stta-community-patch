@@ -36,6 +36,7 @@
 #include "locale_fill.h"
 #include "cpu_speed.h"
 #include "test_input.h"
+#include "dgvconf.h"
 #include <intrin.h>
 
 typedef HRESULT (WINAPI *DirectInputCreateEx_t)(HINSTANCE, DWORD, REFIID, LPVOID *, void *);
@@ -90,6 +91,8 @@ static void_fn orig_mouse_read;
 static char game_dir[MAX_PATH];
 static int test_mode;
 static int text_fix = 1;
+static int fit_mode;        /* FIT_* aus cursor_map.h, aus dgVoodoo.conf */
+static int altenter_saves;  /* dgVoodoo schaltet mit Alt+Enter um: Modus in der Registry mitschreiben */
 
 static void mem_copy(void *dst, const void *src, size_t n)
 {
@@ -209,18 +212,81 @@ static void apply_test_input(int *dev)
     }
 }
 
+/* Maus einfangen: solange das Spielfenster vorn ist, bleibt der Cursor im Spielbild (ClipCursor).
+   ClipCursor gilt systemweit und die Maus-Routine läuft nur, solange das Spiel abfragt. Deshalb gibt
+   die Fensterprozedur (subclass) den Cursor beim Verlust des Fokus sofort frei, nicht erst beim
+   nächsten Bild. */
+static WNDPROC orig_wndproc;
+static HWND hooked_hwnd;
+static int clipped;
+
+static void release_clip(void)
+{
+    if (clipped) ClipCursor(NULL);
+    clipped = 0;
+}
+
+/* Alt+Enter: dgVoodoo schaltet um, merkt sich den Modus aber nicht. Wir schreiben "Full Screen" um,
+   damit der nächste Start im zuletzt gewählten Modus beginnt. Der Spielprozess ist virtualisiert, ein
+   Schreibzugriff auf HKLM landet dort, wo das Spiel liest (VirtualStore, unter XP HKLM selbst). */
+static void toggle_saved_fullscreen(void)
+{
+    HKEY k;
+    DWORD v = 0, size = sizeof v;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\BTS\\SPPD\\v1.00.000\\Display\\{5D81DC88-A7D2-4BFE-AF63-9CA4C08B4BEE}\\Preferences",
+                      0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) return;
+    RegQueryValueExA(k, "Full Screen", NULL, NULL, (BYTE *)&v, &size);
+    v = !v;
+    RegSetValueExA(k, "Full Screen", 0, REG_DWORD, (const BYTE *)&v, sizeof v);
+    RegCloseKey(k);
+    log_line("sttafix: Alt+Enter, Full Screen jetzt %lu gespeichert", v);
+}
+
+static LRESULT CALLBACK game_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    if ((msg == WM_ACTIVATEAPP && !wp) || msg == WM_KILLFOCUS || (msg == WM_ACTIVATE && LOWORD(wp) == WA_INACTIVE))
+        release_clip();
+    if (msg == WM_SYSKEYDOWN && wp == VK_RETURN && (lp & (1 << 29)) && !(lp & (1 << 30)) && altenter_saves) {
+        release_clip();
+        toggle_saved_fullscreen();
+    }
+    return CallWindowProcA(orig_wndproc, hwnd, msg, wp, lp);
+}
+
+static void update_clip(HWND hwnd, const RECT *img)
+{
+    RECT want, cur;
+    POINT tl, br;
+    if (GetForegroundWindow() != hwnd || IsIconic(hwnd)) {
+        release_clip();
+        return;
+    }
+    tl.x = img->left; tl.y = img->top; br.x = img->right; br.y = img->bottom;
+    ClientToScreen(hwnd, &tl);
+    ClientToScreen(hwnd, &br);
+    want.left = tl.x; want.top = tl.y; want.right = br.x; want.bottom = br.y;
+    if (clipped && GetClipCursor(&cur) && EqualRect(&cur, &want)) return;
+    ClipCursor(&want);
+    clipped = 1;
+}
+
 static void __cdecl mouse_read_hook(void)
 {
-    static int test_cursor_set;
     int i, n;
     HWND hwnd;
     POINT pt;
-    RECT rc;
+    RECT rc, img;
     orig_mouse_read();
     n = ((int_fn)layout->dev_count)();
     hwnd = ((hwnd_fn)layout->game_hwnd)();
+    if (hwnd && hwnd != hooked_hwnd && !test_mode) {
+        hooked_hwnd = hwnd;
+        orig_wndproc = (WNDPROC)SetWindowLongA(hwnd, GWL_WNDPROC, (LONG)game_wndproc);
+        if (!orig_wndproc) hooked_hwnd = NULL;
+    }
     for (i = 0; i < n; i++) {
         int *dev = ((dev_at_fn)layout->dev_at)(i);
+        int x, y, w, h;
         if (!dev || dev[0] != 1) continue;   /* nur die Maus */
         if (test_mode) {
             /* im Test-Modus bleibt der Cursor, wo die Testdatei ihn hinsetzt */
@@ -228,10 +294,36 @@ static void __cdecl mouse_read_hook(void)
             continue;
         }
         if (!hwnd || !GetCursorPos(&pt) || !ScreenToClient(hwnd, &pt) || !GetClientRect(hwnd, &rc)) continue;
-        cursor_map(pt.x, pt.y, rc.right - rc.left, rc.bottom - rc.top,
-                   dev[F_MIN_X], dev[F_MIN_Y], dev[F_W], dev[F_H], &dev[F_X], &dev[F_Y]);
+        image_rect(fit_mode, dev[F_W], dev[F_H], rc.right, rc.bottom, &x, &y, &w, &h);
+        cursor_map(pt.x - x, pt.y - y, w, h, dev[F_MIN_X], dev[F_MIN_Y], dev[F_W], dev[F_H], &dev[F_X], &dev[F_Y]);
+        /* Bild größer als die Fläche (Faktor 1 passt nicht): auf die sichtbare Fläche klemmen */
+        img.left = x > 0 ? x : 0; img.top = y > 0 ? y : 0;
+        img.right = x + w < rc.right ? x + w : rc.right; img.bottom = y + h < rc.bottom ? y + h : rc.bottom;
+        if (hooked_hwnd == hwnd) update_clip(hwnd, &img);
     }
-    (void)test_cursor_set;
+}
+
+/* Skalierung aus dgVoodoo.conf im Spielordner: daraus folgt, wo das Bild im Fenster liegt (image_rect).
+   Ohne dgVoodoo (XP nativ) ist die Client-Fläche so groß wie das Bild, FIT_STRETCH wie bisher. */
+static void read_wrapper_conf(void)
+{
+    char path[MAX_PATH], v[32], buf[32768];
+    HANDLE f;
+    DWORD n = 0;
+    int factor0;
+    if (!game_path(path, "dgVoodoo.conf")) return;
+    f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    ReadFile(f, buf, sizeof buf, &n, NULL);
+    CloseHandle(f);
+    factor0 = dgv_get(buf, n, "ImageScaleFactor", v, sizeof v) && v[0] == '0' && v[1] == 0;
+    if (dgv_get(buf, n, "ScalingMode", v, sizeof v)) {
+        if (lstrcmpA(v, "centered") == 0) fit_mode = factor0 ? FIT_INTEGER : FIT_CENTER;
+        else if (lstrcmpA(v, "stretched_ar") == 0 || lstrcmpA(v, "centered_ar") == 0) fit_mode = FIT_ASPECT;
+    }
+    altenter_saves = dgv_get(buf, n, "DisableAltEnterToToggleScreenMode", v, sizeof v) && lstrcmpA(v, "false") == 0;
+    log_line("sttafix: dgVoodoo.conf gelesen, Bildlage %d (0 ganze Fläche, 1 Seitenverhältnis, 2 ganzzahlig, 3 mittig), "
+             "Alt+Enter merken %d", fit_mode, altenter_saves);
 }
 
 static void install_patches(void)
@@ -304,6 +396,16 @@ static void install_patches(void)
             mem_copy(jmp + 1, &rel_get, 4);
             write_bytes(layout->locale_get, jmp, 5);
         }
+    }
+    read_wrapper_conf();
+    {
+        /* DPI-bewusst: Ohne das rechnet Windows bei 125/150 % Skalierung alle Koordinaten des Spiels um,
+           dgVoodoo legt das randlose Fenster aber in echten Pixeln an. Gemessen bei 150 %: Fenster
+           3840x2160 bei -640,-360 auf einem 2560x1440 großen Desktop. Gibt es ab Vista, unter XP fehlt die
+           Funktion und es bleibt alles beim Alten. */
+        typedef BOOL (WINAPI *dpi_fn)(void);
+        dpi_fn set_dpi_aware = (dpi_fn)GetProcAddress(GetModuleHandleA("user32.dll"), "SetProcessDPIAware");
+        if (set_dpi_aware) set_dpi_aware();
     }
     log_line("sttafix: %s erkannt, Maus-Fix aktiv (absoluter Cursor, kein SetCursorPos, nicht exklusiv), "
              "Menütexte ab Zeile 1002 %s", layout->name, text_fix ? "ergänzt" : "nicht ergänzt (STTAFIX_TEXT=0)");

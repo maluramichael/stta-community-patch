@@ -24,7 +24,10 @@ XP_IMPORTS = {
         "WriteConsoleW", "WriteFile", "lstrcatA", "lstrcatW", "lstrcmpA", "lstrcmpiW", "lstrcpyA", "lstrcpyW",
         "lstrlenA", "lstrlenW",
     },
-    "user32.dll": {"GetClientRect", "GetCursorPos", "ScreenToClient", "wvsprintfA", "wvsprintfW"},
+    "user32.dll": {"GetClientRect", "GetCursorPos", "ScreenToClient", "wvsprintfA", "wvsprintfW",
+                   # dinput.dll: Maus einfangen, Fensterprozedur, alle seit Windows 2000
+                   "CallWindowProcA", "ClientToScreen", "ClipCursor", "EqualRect", "GetClipCursor",
+                   "GetForegroundWindow", "IsIconic", "SetWindowLongA"},
     "shell32.dll": {"CommandLineToArgvW", "SHBrowseForFolderW", "SHGetPathFromIDListW"},
     "ole32.dll": {"CoInitialize", "CoTaskMemFree"},
 }
@@ -50,6 +53,7 @@ XP_IMPORTS["gdi32.dll"] = {
 XP_IMPORTS["advapi32.dll"] = {
     "RegCloseKey", "RegCreateKeyExW", "RegDeleteKeyW", "RegEnumKeyExW", "RegOpenKeyExW", "RegQueryValueExW",
     "RegSetValueExW",
+    "RegOpenKeyExA", "RegQueryValueExA", "RegSetValueExA",   # dinput.dll: Alt+Enter merken
 }
 XP_IMPORTS["comctl32.dll"] = {"InitCommonControls", "#17"}
 
