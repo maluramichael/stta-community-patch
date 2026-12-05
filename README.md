@@ -87,9 +87,21 @@ Install the game from CD as usual, then run the setup. It finds or asks for the 
 |---|---|
 | ![setup](docs/bilder/setup-ordner-gefunden.png) | ![launcher](docs/bilder/launcher.png) |
 
-The launcher sets resolution, colour depth, full screen, language and "skip intro movies", writes the registry values the game expects (including the ones whose absence causes "Reinstall Required") and starts the game. "Uninstall patch..." restores the original files.
+The launcher sets resolution, colour depth, display mode (window, borderless, full screen), scaling (sharp whole-number factor or smooth), language and "skip intro movies", writes the registry values the game expects (including the ones whose absence causes "Reinstall Required") and starts the game. "Uninstall patch..." restores the original files.
 
-Setup and launcher are one small Win32 program without C runtime, like the DLL and the patcher, so it runs on Windows XP SP3 as well. The patch data is embedded. Design, the registry virtualization detail and test results: [`docs/installer.md`](docs/installer.md) (German). Tested on Windows 11 and on real Windows XP SP3 (install over 0.1.0, game start from the launcher, uninstall). On Windows 10/11 the game still needs a DirectDraw wrapper such as dgVoodoo2, which the setup does not include.
+Setup and launcher are one small Win32 program without C runtime, like the DLL and the patcher, so it runs on Windows XP SP3 as well. The patch data is embedded. Design, the registry virtualization detail and test results: [`docs/installer.md`](docs/installer.md) (German). Tested on Windows 11 and on real Windows XP SP3 (install over 0.1.0, game start from the launcher, uninstall). On Windows 8, 10 and 11 the game needs a DirectDraw wrapper. From the next release the setup adds [dgVoodoo2](https://dege.fw.hu/) by Dege there: unmodified DLLs and a config for this game. It skips this if the game folder already has a `DDraw.dll`. With 0.2.0 you still add it yourself.
+
+### Display and mouse
+
+With dgVoodoo2, `dinput.dll` also handles the display:
+
+- The game is DPI aware.
+- In window mode the window grows to a whole-number multiple of the game resolution.
+- The cursor is mapped onto the scaled picture. dgVoodoo does not translate mouse coordinates when it adds black borders.
+- The mouse stays inside the picture while the game has the focus.
+- Alt+Enter is remembered for the next start.
+
+Blurred borders are not possible with dgVoodoo, the borders are black. Details and test results: [`docs/anzeige.md`](docs/anzeige.md) (German).
 
 ## The patcher: `sttapatch.exe`
 
@@ -130,6 +142,7 @@ See [`docs/testaufbau.md`](docs/testaufbau.md) (German) for the full setup: buil
 | `docs/fix-zeitmessung.md` | timing overflow fix and how it was tested with a simulated Windows XP timer |
 | `docs/recherche.md` | what the community already knows: projects, fixes, localized versions |
 | `docs/patcher.md` | patcher design, Windows XP build, test on fresh installs |
+| `docs/anzeige.md` | display modes, scaling and mouse capture with dgVoodoo2 |
 | `docs/installer.md` | setup and launcher: design, registry, uninstall, tests, reuse for a rebuilt executable |
 | `src/dinput-proxy/` | the fix (`dinput.dll`) and the recovered texts |
 | `src/patcher/` | setup and launcher (`sttasetup.exe`), the patcher (`sttapatch.exe`) and their shared core: SHA256, delta format, generated hash table |

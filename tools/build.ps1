@@ -9,7 +9,8 @@ param(
     [string]$Base10 = '<Testordner>\base10',
     [string]$Patch11 = "$PSScriptRoot\..\work\v1.1",
     [string]$Nvidia = "$PSScriptRoot\..\work\nvidia",
-    [string]$DataDir = ''
+    # dgVoodoo2 2.87.6, Ordner MS\x86 aus dem Original-Zip (dege.fw.hu). Fehlt er, kommt das Setup ohne dgVoodoo.
+    [string]$DgVoodoo = "$PSScriptRoot\..\work\dgvoodoo\zip\MS\x86"
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot\.."
@@ -35,7 +36,9 @@ if ($DataDir) {
 }
 # Das Setup bettet die Deltas ein. Ohne Spieldateien nur dinput.dll: reicht nur für Installationen mit Nvidia-Patch.
 $dataDir = if ($haveGame) { "$pkg\data" -replace '\\', '/' } else { '' }
-Invoke-Step 'CMake konfigurieren' { cmake -S "$root\src" -B "$build\src" -G 'Visual Studio 17 2022' -A Win32 "-DSTTAFIX_VERSION=$Version" "-DSTTAFIX_DATA_DIR=$dataDir" }
+$dgvDir = ''
+if (Test-Path "$DgVoodoo\DDraw.dll") { $dgvDir = (Resolve-Path $DgVoodoo).Path -replace '\\', '/' } else { Write-Host "dgVoodoo fehlt ($DgVoodoo): Setup ohne dgVoodoo" }
+Invoke-Step 'CMake konfigurieren' { cmake -S "$root\src" -B "$build\src" -G 'Visual Studio 17 2022' -A Win32 "-DSTTAFIX_VERSION=$Version" "-DSTTAFIX_DATA_DIR=$dataDir" "-DSTTAFIX_DGVOODOO_DIR=$dgvDir" }
 Invoke-Step 'Bauen' { cmake --build "$build\src" --config Release }
 Invoke-Step 'Tests' { ctest --test-dir "$build\src" -C Release --output-on-failure }
 $dll = "$build\src\dinput-proxy\Release\dinput.dll"

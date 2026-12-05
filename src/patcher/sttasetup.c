@@ -305,22 +305,54 @@ static void register_uninstall(const wchar_t *dir, const wchar_t *lnk)
     RegCloseKey(k);
 }
 
+/* Windows 8 und neuer: Dort startet das Spiel nur mit einem DirectDraw-Wrapper (docs/testaufbau.md).
+   GetVersion meldet ohne Kompatibilitäts-Manifest höchstens 6.2, das ist genau Windows 8. */
+static int needs_wrapper(void)
+{
+#pragma warning(suppress: 4996)
+    DWORD v = GetVersion();
+    return LOBYTE(LOWORD(v)) > 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) >= 2);
+}
+
+/* dgVoodoo2 (unveränderte DDraw.dll, D3DImm.dll und unsere dgVoodoo.conf) dazulegen, wenn das Setup es
+   enthält, Windows es braucht und im Spielordner noch kein Wrapper liegt. Ein vorhandener Wrapper des
+   Spielers bleibt unangetastet. Die Dateien stehen im Manifest als neu, die Deinstallation entfernt sie. */
+static int add_wrapper(const wchar_t *dir, struct todo *extra)
+{
+    static const wchar_t *files[] = { L"DDraw.dll", L"D3DImm.dll", L"dgVoodoo.conf" };
+    wchar_t path[MAX_PATH];
+    int i, n = 0;
+    if (!needs_wrapper()) return 0;
+    if (join(path, dir, L"DDraw.dll") && file_exists(path)) {
+        say(L"DDraw.dll is already in the game folder, keeping it (no dgVoodoo2 from the setup).");
+        return 0;
+    }
+    for (i = 0; i < 3; i++) {
+        extra[n].rel = files[i];
+        extra[n].data = pkg_load(files[i], &extra[n].len);
+        if (!extra[n].data) return 0;   /* Setup ohne dgVoodoo gebaut */
+        n++;
+    }
+    say(L"Adding dgVoodoo2 (DirectDraw wrapper by Dege, dege.fw.hu) for this Windows version.");
+    return n;
+}
+
 static int do_install(const wchar_t *dir, int shortcut)
 {
-    struct todo extra;
+    struct todo extra[4];
     wchar_t lnk[MAX_PATH];
     int rc;
     if (core_is_installed(dir)) {
         say(L"Removing the installed community patch first.");
         if (core_undo(dir, NULL)) return 2;
     }
-    extra.rel = LAUNCHER_EXE;
-    extra.data = read_file(self_path, &extra.len);
-    if (!extra.data) {
+    extra[0].rel = LAUNCHER_EXE;
+    extra[0].data = read_file(self_path, &extra[0].len);
+    if (!extra[0].data) {
         say(L"Cannot read %s.", self_path);
         return 2;
     }
-    rc = core_install(dir, &extra, 1, NULL);
+    rc = core_install(dir, extra, 1 + add_wrapper(dir, extra + 1), NULL);
     if (rc) return rc;
     if (shortcut && !make_shortcut(dir, lnk)) {
         say(L"Could not create the desktop shortcut.");
@@ -750,8 +782,10 @@ static void launcher_init(HWND dlg)
         DWORD len = 0;
         unsigned char *conf;
         char v[64];
-        int mode = bts_dword(BTS_PREFS, L"Full Screen", 1) ? MODE_FULLSCREEN : MODE_WINDOW, sharp = 1;
+        DWORD fs = bts_dword(BTS_PREFS, L"Full Screen", 2);
+        int mode = fs ? MODE_FULLSCREEN : MODE_WINDOW, sharp = 1;
         dgv_detect();
+        if (fs == 2 && has_dgv) mode = MODE_BORDERLESS;   /* erster Start: randlos ist die Vorgabe */
         if (has_dgv && (conf = dgv_load(&len)) != NULL) {
             if (mode == MODE_WINDOW && dgv_get((char *)conf, len, "WindowedAttributes", v, sizeof v) && lstrlenA(v) > 0)
                 mode = MODE_BORDERLESS;

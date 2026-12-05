@@ -32,13 +32,14 @@ Eine Exe, `sttasetup.exe` (im Paket `sttafix-setup.exe`), ist Setup und Launcher
 
 1. Spielordner suchen: eigener Ordner, dann `HKLM\...\App Paths\StarshipTroopers.exe`, dann Uninstall-Einträge mit "Starship Troopers" im Namen, dann `%ProgramFiles%\Hasbro Interactive\Starship Troopers` und `%ProgramFiles%\Starship Troopers`. auf dem XP-Testrechner (Installation mit dem Original-Installer) fand das Setup den Spielordner so von selbst. Welcher der Wege gegriffen hat, ist nicht einzeln geprüft. Der Original-Installer schreibt außerdem `HKLM\SOFTWARE\BTS\InstallOptions\TargetDir`, falls einmal ein weiterer Weg nötig ist. Findet sich nichts, wählt der Spieler den Ordner per "Browse...".
 2. Beim Ändern des Ordners erkennt das Setup die Fassung (SHA256 von Exe und D3D.dll) und zeigt sie an. Warnung, wenn der letzte Ordnername einen Punkt enthält (das Spiel startet dort nicht, siehe [testaufbau.md](testaufbau.md)).
-3. "Install": wie `sttapatch`, zusätzlich `sttalauncher.exe`, Eintrag unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\STTACommunityPatch` (Anzeige unter "Apps") und auf Wunsch die Desktop-Verknüpfung "Starship Troopers (Community Patch)". Ist der Patch schon installiert, heißt der Knopf "Reinstall": erst zurücksetzen, dann neu installieren (so kommt auch eine neuere Version über eine ältere).
+3. "Install": wie `sttapatch`. Ab Windows 8 kommt dgVoodoo2 dazu, wenn noch keine `DDraw.dll` im Spielordner liegt: `DDraw.dll` und `D3DImm.dll` unverändert aus 2.87.6, dazu `dist/dgVoodoo.conf`. Die Lizenz erlaubt das (ReadmeGeneral, Abschnitt 1: einzelne, unveränderte Dateien mit einem Spiel oder Mod), der Auftraggeber hat es am 05.12.2026 so entschieden. Außerdem `sttalauncher.exe`, Eintrag unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\STTACommunityPatch` (Anzeige unter "Apps") und auf Wunsch die Desktop-Verknüpfung "Starship Troopers (Community Patch)". Ist der Patch schon installiert, heißt der Knopf "Reinstall": erst zurücksetzen, dann neu installieren (so kommt auch eine neuere Version über eine ältere).
 
 ### Launcher
 
 | Einstellung | Wo |
 |---|---|
-| Auflösung (Liste aus `EnumDisplaySettings`, ab 640x480), Farbtiefe 16/32, Vollbild | `BTS\SPPD\v1.00.000\Display\{5D81...}\Preferences`: `Width`, `Height`, `BPP`, `TBPP`, `Full Screen` |
+| Auflösung (Liste aus `EnumDisplaySettings`, ab 640x480), Farbtiefe 16/32 | `BTS\SPPD\v1.00.000\Display\{5D81...}\Preferences`: `Width`, `Height`, `BPP`, `TBPP` |
+| Anzeige Window/Borderless/Full screen, Skalierung Sharp/Smooth | `Full Screen` (ebenda) und, mit dgVoodoo im Spielordner, `dgVoodoo.conf`, siehe [anzeige.md](anzeige.md) |
 | Sprache (nur Sprachen, deren `locale\localedata.<xxx>` Text enthält) | `BTS\Locale\CurrentLocale` |
 | Intro überspringen | Startschalter `nomovies`, gemerkt in `HKCU\Software\STTACommunityPatch\NoMovies` |
 
@@ -110,7 +111,7 @@ Danach `CurrentLocale` (vom Launcher neu angelegt, Wert `eng` wie die Voreinstel
 
 **Nicht getestet:**
 
-- **Windows 10/11 ohne Wrapper:** Dort startet das Spiel nur mit einem DirectDraw-Wrapper wie dgVoodoo2 ([testaufbau.md](testaufbau.md), nativ "Reinstall Required"). Für die Tests oben lagen `DDraw.dll`, `D3DImm.dll` und `dgVoodoo.conf` von Hand im Spielordner. Setup und Paket enthalten keinen Wrapper.
+- **Windows 10/11 ohne Wrapper:** Dort startet das Spiel nur mit einem DirectDraw-Wrapper wie dgVoodoo2 ([testaufbau.md](testaufbau.md), nativ "Reinstall Required"). Für die Tests oben lagen `DDraw.dll`, `D3DImm.dll` und `dgVoodoo.conf` von Hand im Spielordner. Bis 0.2.0 enthält das Setup keinen Wrapper, ab der nächsten Version bringt es dgVoodoo2 mit (Tests in [anzeige.md](anzeige.md)).
 
 - Spielordner unter `C:\Program Files` mit UAC-Abfrage (runas-Weg): Die Abfrage läuft auf dem sicheren Desktop, den die Testskripte nicht bedienen.
 - Unter XP, ob der Eintrag unter `HKCU\...\Uninstall` in "Software" der Systemsteuerung erscheint (die Deinstallation über den Launcher ist geprüft).

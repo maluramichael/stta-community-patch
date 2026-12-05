@@ -25,6 +25,7 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
   [DllImport("user32.dll")] public static extern int GetDlgItemText(IntPtr h, int id, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] public struct SI {
     public int cb; public string r, desk, title; public int x, y, xs, ys, xc, yc, fill, flags; public short show, r2;
@@ -41,6 +42,9 @@ public static class Win {
 }
 '@
 New-Item -ItemType Directory -Force $OutDir | Out-Null
+# echte Pixel: Die dinput.dll macht das Spiel DPI-bewusst, ohne das wären Fensterrechteck und Aufnahme bei
+# 125/150 % Skalierung zu klein und abgeschnitten
+[void][Win]::SetProcessDPIAware()
 
 function Get-GameWindows([int] $procId) {
     $list = [System.Collections.Generic.List[object]]::new()
