@@ -9,6 +9,7 @@ param(
     [string]$Base10 = '<Testordner>\base10',
     [string]$Patch11 = "$PSScriptRoot\..\work\v1.1",
     [string]$Nvidia = "$PSScriptRoot\..\work\nvidia",
+    [string]$DataDir = '',
     # dgVoodoo2 2.87.6, Ordner MS\x86 aus dem Original-Zip (dege.fw.hu). Fehlt er, kommt das Setup ohne dgVoodoo.
     [string]$DgVoodoo = "$PSScriptRoot\..\work\dgvoodoo\zip\MS\x86"
 )
