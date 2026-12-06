@@ -25,7 +25,7 @@ Works on Windows XP SP3 up to Windows 11. On Windows 8 and later the setup adds 
 - A mouse that works on current hardware, kept inside the game picture.
 - No more crash at startup on fast CPUs.
 - Window, borderless or full screen, sharp whole-number or smooth scaling, Alt+Enter.
-- Intro movies are skipped by default. If you turn them on, a click, Esc or Space ends one.
+- Intro movies are skipped by default. They only play where the Indeo 5 codec exists (Windows XP); there Esc or Space ends one. The patch also adds a click for that, which is not verified in a running movie yet.
 - A launcher for the game settings and a clean uninstall that restores your original files.
 
 | | |
