@@ -5,6 +5,7 @@
  *   sttalauncher.exe (im Spielordner)      Launcher: Einstellungen, Spiel starten, Patch entfernen
  *   ... /install "<ordner>" [/noshortcut] [/quiet]
  *   ... /uninstall "<ordner>" [/yes] [/quiet]
+ *   sttalauncher.exe -skipintro            Intro-Filme bei diesem Start überspringen
  *
  * Dieselbe Exe ist beides: Liegt sie in einem Spielordner mit installiertem Patch, ist sie der Launcher,
  * sonst das Setup. Das Setup kopiert sich selbst als sttalauncher.exe in den Spielordner (steht im
@@ -57,6 +58,7 @@ static wchar_t lastmsg[1100];
 static HWND log_hwnd;
 static wchar_t self_path[MAX_PATH], self_dir[MAX_PATH];
 static int background, dialog_result;
+static int skip_intro_switch;   /* -skipintro: Filme überspringen, ohne die Einstellung zu ändern */
 
 static void say(const wchar_t *fmt, ...)
 {
@@ -80,6 +82,7 @@ static void say(const wchar_t *fmt, ...)
 
 #include "patchcore.h"
 #include "dgvconf.h"
+#include "skipintro.h"
 #include "payload.h"
 
 static unsigned char *pkg_load(const wchar_t *name, DWORD *len)
@@ -781,7 +784,8 @@ static void launcher_init(HWND dlg)
 {
     wchar_t buf[64], path[MAX_PATH], cur[8];
     DWORD w = bts_dword(BTS_PREFS, L"Width", 1024), h = bts_dword(BTS_PREFS, L"Height", 768);
-    DWORD bpp = bts_dword(BTS_PREFS, L"BPP", 32), want = w << 16 | h, nomovies = 0, size = sizeof nomovies;
+    DWORD bpp = bts_dword(BTS_PREFS, L"BPP", 32), want = w << 16 | h, skip = 0, size = sizeof skip;
+    int stored = 0;
     HKEY k;
     int i, sel = -1, fallback = 0;
 
@@ -842,11 +846,13 @@ static void launcher_init(HWND dlg)
     EnableWindow(GetDlgItem(dlg, IDC_LANG), SendDlgItemMessageW(dlg, IDC_LANG, CB_GETCOUNT, 0, 0) > 1);
     SendDlgItemMessageW(dlg, IDC_LANG, CB_SETCURSEL, sel, 0);
 
+    /* "SkipIntro" statt "NoMovies" (bis 0.2.0): Der alte Launcher hat NoMovies = 0 bei jedem Speichern
+       geschrieben, ob gewählt oder nicht. Mit dem neuen Namen gilt die Vorgabe "an" auch nach einem Update. */
     if (RegOpenKeyExW(HKEY_CURRENT_USER, OWN_KEY, 0, KEY_READ, &k) == ERROR_SUCCESS) {
-        RegQueryValueExW(k, L"NoMovies", NULL, NULL, (BYTE *)&nomovies, &size);
+        stored = RegQueryValueExW(k, L"SkipIntro", NULL, NULL, (BYTE *)&skip, &size) == ERROR_SUCCESS;
         RegCloseKey(k);
     }
-    CheckDlgButton(dlg, IDC_NOMOVIES, nomovies ? BST_CHECKED : BST_UNCHECKED);
+    CheckDlgButton(dlg, IDC_NOMOVIES, skip_intro_wanted(stored, skip, 0) ? BST_CHECKED : BST_UNCHECKED);
 }
 
 static int launcher_save(HWND dlg)
@@ -855,7 +861,7 @@ static int launcher_save(HWND dlg)
     int l = (int)SendDlgItemMessageW(dlg, IDC_LANG, CB_GETCURSEL, 0, 0);
     DWORD m = r >= 0 && r < n_modes ? modes[r] : (1024 << 16 | 768);
     DWORD bpp = SendDlgItemMessageW(dlg, IDC_BPP, CB_GETCURSEL, 0, 0) == 0 ? 16 : 32;
-    DWORD nomovies = IsDlgButtonChecked(dlg, IDC_NOMOVIES) == BST_CHECKED;
+    DWORD skip = IsDlgButtonChecked(dlg, IDC_NOMOVIES) == BST_CHECKED;
     int mi = (int)SendDlgItemMessageW(dlg, IDC_MODE, CB_GETCURSEL, 0, 0);
     int mode = mi >= 0 ? (int)SendDlgItemMessageW(dlg, IDC_MODE, CB_GETITEMDATA, mi, 0) : MODE_FULLSCREEN;
     struct bts_value v[16];
@@ -883,7 +889,7 @@ static int launcher_save(HWND dlg)
         bts_add(v, &n, BTS_PREFS, L"AutoMipMap", 1, NULL);
     }
     if (RegCreateKeyExW(HKEY_CURRENT_USER, OWN_KEY, 0, NULL, 0, KEY_WRITE, NULL, &k, NULL) == ERROR_SUCCESS) {
-        reg_set_dword(k, L"NoMovies", nomovies);
+        reg_set_dword(k, L"SkipIntro", skip);
         RegCloseKey(k);
     }
     if (has_dgv && !dgv_save(mode, SendDlgItemMessageW(dlg, IDC_SCALE, CB_GETCURSEL, 0, 0) == 0))
@@ -899,7 +905,8 @@ static int launcher_play(HWND dlg)
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
     join(exe, game_dir, L"StarshipTroopers.exe");
-    wsprintfW(cmd, L"\"%s\"%s", exe, IsDlgButtonChecked(dlg, IDC_NOMOVIES) == BST_CHECKED ? L" nomovies" : L"");
+    wsprintfW(cmd, L"\"%s\"%s", exe,
+              skip_intro_wanted(1, IsDlgButtonChecked(dlg, IDC_NOMOVIES) == BST_CHECKED, skip_intro_switch) ? L" nomovies" : L"");
     ZeroMemory(&si, sizeof si);
     si.cb = sizeof si;
     if (!CreateProcessW(exe, cmd, NULL, NULL, FALSE, 0, NULL, game_dir, &si, &pi)) {
@@ -976,6 +983,7 @@ static int run(void)
         if (!lstrcmpiW(s, L"/install")) mode = 1;
         else if (!lstrcmpiW(s, L"/uninstall")) mode = 2;
         else if (!lstrcmpiW(s, L"/quiet")) quiet = 1;
+        else if (!lstrcmpiW(s, L"-skipintro") || !lstrcmpiW(s, L"/skipintro")) skip_intro_switch = 1;
         else if (!lstrcmpiW(s, L"/yes")) yes = 1;
         else if (!lstrcmpiW(s, L"/noshortcut")) a.noshortcut = 1;
         else if (!lstrcmpiW(s, L"/elevated")) elevated_run = 1;

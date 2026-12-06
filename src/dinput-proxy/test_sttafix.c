@@ -5,6 +5,7 @@
 #include "locale_fill.h"
 #include "cpu_speed.h"
 #include "test_input.h"
+#include "skipintro.h"
 
 static int failures;
 
@@ -86,6 +87,23 @@ static void test_capture_rules(void)
     check(!is_alt_enter(WM_KEYDOWN, VK_RETURN, 0) && !is_alt_enter(WM_SYSKEYDOWN, VK_RETURN, 0), "Enter allein ist kein Umschalten");
 }
 
+static void test_skip_intro(void)
+{
+    int clicked = 0;
+    check(skip_intro_wanted(0, 0, 0), "nichts gespeichert: Filme überspringen (Vorgabe an)");
+    check(!skip_intro_wanted(1, 0, 0), "Haken weg: Filme laufen");
+    check(skip_intro_wanted(1, 1, 0) && skip_intro_wanted(1, 0, 1), "Haken oder -skipintro überspringt");
+    check(has_skip_intro("StarshipTroopers.exe -skipintro") && !has_skip_intro("StarshipTroopers.exe nomovies"), "-skipintro erkennen");
+
+    clicked = 1;
+    check(!movie_click_skips(1, &clicked) && !movie_click_skips(8, &clicked), "Klick von vor dem Film zählt nicht");
+    clicked = 1;
+    check(movie_click_skips(8, &clicked), "Klick im Film bricht ab");
+    check(!movie_click_skips(8, &clicked), "ein Klick wirkt einmal");
+    clicked = 1;
+    check(!movie_click_skips(7, &clicked) && clicked, "andere Nachrichten lassen den Klick stehen");
+}
+
 int main(void)
 {
     char in1[] = "320 240 klick\r\n", in2[] = "-5 7", in3[] = "abc", in4[] = "12";
@@ -149,6 +167,7 @@ int main(void)
 
     test_display_modes();
     test_capture_rules();
+    test_skip_intro();
 
     if (failures == 0) printf("ok\n");
     return failures != 0;

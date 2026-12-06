@@ -31,6 +31,28 @@ static int capture_wanted(int background, int foreground, int iconic, int armed,
     return !background && foreground && !iconic && (armed || covers);
 }
 
+/* Klick während eines Films: Das Original bricht nur mit Esc und Leertaste ab. msg ist die Nachricht an den
+   Filmbildschirm (1 anlegen, 8 je Bild). Rückgabe 1 = Film jetzt abbrechen. Klicks von vor dem Film zählen
+   nicht, und ein Klick wirkt genau einmal. */
+static int movie_click_skips(unsigned msg, int *clicked)
+{
+    int skip = msg == 8 && *clicked;
+    if (msg == 1 || msg == 8) *clicked = 0;
+    return skip;
+}
+
+/* -skipintro auf der Kommandozeile des Spiels (strstr wie das Original bei seinen Schaltern) */
+static int has_skip_intro(const char *cmdline)
+{
+    static const char want[] = "-skipintro";
+    int i;
+    for (; *cmdline; cmdline++) {
+        for (i = 0; want[i] && cmdline[i] == want[i]; i++) {}
+        if (!want[i]) return 1;
+    }
+    return 0;
+}
+
 /* Wo das Bild liegt, folgt aus der dgVoodoo.conf (cursor_map.h, image_rect) */
 static int dgv_fit(const char *buf, unsigned long len)
 {

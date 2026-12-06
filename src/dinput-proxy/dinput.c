@@ -22,6 +22,9 @@
  *     im Fenster nach einem Klick, frei bei Fokusverlust), Alt+Enter-Modus in der Registry merken,
  *     Prozess DPI-bewusst. Siehe docs/anzeige.md.
  *
+ *  7. Intro-Filme: Klick bricht einen laufenden Film ab (das Original kann nur Esc und Leertaste), und der
+ *     Schalter -skipintro wirkt wie das originale "nomovies".
+ *
  * Gepatcht wird nur, wenn an allen Stellen die erwarteten Bytes stehen (bekannte Exe 1.1 oder Nvidia).
  * Sonst bleibt alles unverändert. Protokoll: sttafix.log im Spielordner.
  *
@@ -67,13 +70,19 @@ struct exe_layout {
     DWORD locale_get;       /* const char *getter(int zeile): return aktueller_eintrag()->puffer[zeile] */
     DWORD locale_entry;     /* aktueller Eintrag der Sprachtabelle {endung, name, zeilen, puffer} */
     DWORD cpu_speed;        /* misst TSC-Ticks pro Sekunde (QPC, rdtsc, Sleep(10), imul/div) */
+    DWORD movie_register;   /* Operand mit der Adresse der Nachrichtenfunktion beim Anmelden des Filmbildschirms */
+    DWORD movie_message;    /* diese Funktion (self, ?, nachricht, daten, ?) */
+    DWORD movie_skip;       /* Aufruf wie bei Esc: (self, 1, 0, 0, 0.4f) */
+    DWORD nomovies_str;     /* Zeichenkette "nomovies", dahinter 3 Byte Füllung */
 };
 
 static const struct exe_layout layouts[] = {
     { "Nvidia-Patch 29.10.2001", 0x533664, 0x532e30, 0x5337f0, 0x5337a0, 0x533af0,
-      0x53326d, 0x533286, 0x533403, 0x55c218, 0x401730, 0x4017d0, 0x534830 },
+      0x53326d, 0x533286, 0x533403, 0x55c218, 0x401730, 0x4017d0, 0x534830,
+      0x52d161, 0x52d1a0, 0x404210, 0x5603f4 },
     { "Patch 1.1 21.11.2000",    0x535324, 0x533980, 0x5354b0, 0x535460, 0x532bb0,
-      0x533d9d, 0x533db6, 0x533f33, 0x55c228, 0x401720, 0x4017c0, 0x534090 },
+      0x533d9d, 0x533db6, 0x533f33, 0x55c228, 0x401720, 0x4017c0, 0x534090,
+      0x52cd51, 0x52cd90, 0x404180, 0x5603d4 },
 };
 
 /* Originalcode der Takt-Messung, in 1.1 und Nvidia byte-gleich (Importe QPF 0x55c044, QPC 0x55c040,
@@ -179,6 +188,20 @@ static unsigned int __cdecl cpu_speed_hook(void)
     log_line("sttafix: CPU-Takt gemessen: QPC-Frequenz %lu Hz (oberes Wort %lu), Ergebnis %u Hz",
              (DWORD)freq.LowPart, (DWORD)freq.HighPart, hz);
     return hz;
+}
+
+static int movie_clicked;   /* setzt die Maus-Routine bei einem neuen Tastendruck */
+
+typedef int (__cdecl *message_fn)(void *, int, unsigned, void *, void *);
+typedef void (__cdecl *skip_fn)(void *, int, int, int, DWORD);
+
+static int __cdecl movie_message_hook(void *self, int a2, unsigned msg, void *data, void *a5)
+{
+    if (movie_click_skips(msg, &movie_clicked)) {
+        log_line("sttafix: Film per Klick abgebrochen");
+        ((skip_fn)layout->movie_skip)(self, 1, 0, 0, 0x3ecccccd);   /* 0.4f: Blende wie bei Esc */
+    }
+    return ((message_fn)layout->movie_message)(self, a2, msg, data, a5);
 }
 
 static BOOL WINAPI no_set_cursor_pos(int x, int y)
@@ -365,8 +388,10 @@ static void __cdecl mouse_read_hook(void)
                              dev[F_W], dev[F_H], dev[F_X] - dev[F_MIN_X], dev[F_Y] - dev[F_MIN_Y]);
                 }
             }
+            if (dev[F_PRESSED] & 3) movie_clicked = 1;
             continue;
         }
+        if (dev[F_PRESSED] & 3) movie_clicked = 1;   /* linke oder rechte Taste */
         if (!GetCursorPos(&pt) || !ScreenToClient(hwnd, &pt) || !GetClientRect(hwnd, &rc)) continue;
         /* im Fenster streckt dgVoodoo das Bild immer auf die ganze Fläche (gemessen), ScalingMode gilt nur
            randlos und im Vollbild */
@@ -475,6 +500,16 @@ static void install_patches(void)
             log_line("sttafix: Zeitmessung ersetzt (kein Divisionsüberlauf c0000095)");
         } else {
             log_line("sttafix: Zeitmessung unbekannt, nicht ersetzt");
+        }
+        if (!IsBadReadPtr((void *)layout->movie_register, 4) && *(DWORD *)layout->movie_register == layout->movie_message) {
+            DWORD hook = (DWORD)movie_message_hook;
+            write_bytes(layout->movie_register, &hook, 4);
+        } else {
+            log_line("sttafix: Filmbildschirm unbekannt, Klick bricht keinen Film ab");
+        }
+        if (has_skip_intro(GetCommandLineA()) && bytes_at(layout->nomovies_str, (const unsigned char *)"nomovies\0\0\0", 12)) {
+            write_bytes(layout->nomovies_str, "-skipintro", 11);
+            log_line("sttafix: -skipintro, Intro-Filme aus");
         }
         if (text_fix) {
             unsigned char jmp[5];
