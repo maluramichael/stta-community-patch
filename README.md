@@ -11,7 +11,28 @@ Goal: everything the official Nvidia patch (29 Oct 2001) fixes, plus the menu te
 
 This repository contains no game files. You need your own copy of the game and the official patches. What we ship is code that patches the game in memory (proxy DLL) and, later, data files we write ourselves.
 
-> Status: the missing menu texts, the mouse and the startup crash on fast CPUs are fixed in one drop-in `dinput.dll`. A patcher (`sttapatch.exe`) brings an install of 1.0 or 1.1 up to the Nvidia patch and adds the DLL, with backup and undo. Since 0.2.0 a setup (`sttafix-setup.exe`) does the same with a few clicks and adds a launcher for the game settings. All of it is built for Windows XP SP3 and later; tested on Windows 11 with dgVoodoo2 and on Windows XP SP3 (Pentium 4, GeForce 7800 GTX). Download: [latest release](https://github.com/maluramichael/stta-community-patch/releases/latest).
+## Quick start
+
+1. Install the game from your CD as usual.
+2. Download `sttafix-setup-<version>.exe` from the [latest release](https://github.com/maluramichael/stta-community-patch/releases/latest) and run it.
+3. Start the game with the desktop shortcut, choose your display settings and press Play. Keep the CD (or its image) in the drive, the game checks for it.
+
+Works on Windows XP SP3 up to Windows 11. On Windows 8 and later the setup adds dgVoodoo2, so nothing else is needed.
+
+## What you get
+
+- Menu texts that have been missing since patch 1.1 (options, unit description, loading screen, briefing).
+- A mouse that works on current hardware, kept inside the game picture.
+- No more crash at startup on fast CPUs.
+- Window, borderless or full screen, sharp whole-number or smooth scaling, Alt+Enter.
+- A launcher for the game settings and a clean uninstall that restores your original files.
+
+| | |
+|---|---|
+| ![mission briefing with text](docs/bilder/spiel-briefing.jpg) | ![strike team selection](docs/bilder/spiel-trupp.jpg) |
+| ![first mission, landing zone](docs/bilder/spiel-landung.jpg) | ![first mission, troopers moving out](docs/bilder/spiel-mission.jpg) |
+
+The pictures show the patched game on Windows 11, from a new campaign into the first mission.
 
 ## What we found
 
@@ -89,7 +110,7 @@ Install the game from CD as usual, then run the setup. It finds or asks for the 
 
 The launcher sets resolution, colour depth, display mode (window, borderless, full screen), scaling (sharp whole-number factor or smooth), language and "skip intro movies", writes the registry values the game expects (including the ones whose absence causes "Reinstall Required") and starts the game. "Uninstall patch..." restores the original files.
 
-Setup and launcher are one small Win32 program without C runtime, like the DLL and the patcher, so it runs on Windows XP SP3 as well. The patch data is embedded. Design, the registry virtualization detail and test results: [`docs/installer.md`](docs/installer.md) (German). Tested on Windows 11 and on real Windows XP SP3 (install over 0.1.0, game start from the launcher, uninstall). On Windows 8, 10 and 11 the game needs a DirectDraw wrapper. From the next release the setup adds [dgVoodoo2](https://dege.fw.hu/) by Dege there: unmodified DLLs and a config for this game. It skips this if the game folder already has a `DDraw.dll`. With 0.2.0 you still add it yourself.
+Setup and launcher are one small Win32 program without C runtime, like the DLL and the patcher, so it runs on Windows XP SP3 as well. The patch data is embedded. Design, the registry virtualization detail and test results: [`docs/installer.md`](docs/installer.md) (German). Tested on Windows 11 and on real Windows XP SP3 (install over 0.1.0, game start from the launcher, uninstall). On Windows 8, 10 and 11 the game needs a DirectDraw wrapper. Since 0.3.0 the setup adds [dgVoodoo2](https://dege.fw.hu/) by Dege there: unmodified DLLs and a config for this game. It skips this if the game folder already has a `DDraw.dll`.
 
 ### Display and mouse
 

@@ -65,3 +65,20 @@ Spielstarts im Hintergrund (`STTAFIX_BACKGROUND=1`, `tools/run-test.ps1`, Screen
 | Setup mit eigener `DDraw.dll` im Ordner | bleibt unverändert, kein dgVoodoo aus dem Setup, nach der Deinstallation noch da |
 
 Offen, nur im Vordergrund prüfbar (der Auftraggeber): Lage der Ränder randlos und im Vollbild, Cursor an den Bildkanten, Maus eingefangen und bei Alt+Tab frei, Alt+Enter hin und zurück samt Speichern, ob das Enter von Alt+Enter im Menü einen Knopf auslöst (das Spiel liest die Tastatur über DirectInput, die Fensterprozedur kann es nicht schlucken). Gründe: Die Pixel liefert nur der zusammengesetzte Bildschirm (PrintWindow zeigt randlos den gestreckten Puffer), Fang und Alt+Tab brauchen den Fokus, und ein gepostetes Alt+Enter würde dgVoodoo auf des Auftraggebers Bildschirm wirklich in den Vollbildmodus schalten.
+
+## Abnahme 0.3.0 am 06.12.2026 (Testrechner,Hintergrund)
+
+Frische Kopie einer 1.1-Installation, Setup 0.3.0 (`/install /quiet`), Spiel per `tools/run-test.ps1` mit Testkanal, Ton aus.
+
+| Test | Ergebnis |
+|---|---|
+| Setup | schreibt Exe, D3D.dll, `dinput.dll`, Launcher, `DDraw.dll`, `D3DImm.dll`, `dgVoodoo.conf` |
+| randlos, scharf (Vorgabe) | Fenster 3840x2160, Bild laut DLL 640,120 mit 2560x1920, Hauptmenü |
+| Fenster, scharf | 640x480 auf 2560x1920, im Einsatz 1024x768 auf 2048x1536 (Faktor 2) |
+| Start bis erste Mission | neue Kampagne, Briefing "Bughouse 1", Trupp per Auto Select, Landung, Marschbefehl wird ausgeführt. Kein Absturz, keine fehlenden Texte |
+| Vordergrund | in keiner Stichprobe gehörte er dem Spiel oder dem Launcher |
+| Deinstallation | alle Originaldateien byte-gleich zurück, übrig bleiben nur Dateien, die das Spiel selbst schreibt (Texturcache, `platoons/inplay.plt`, `tstamp.txt`, `btlog.log`) |
+
+Neu als Testfälle (ctest, ohne Spiel): Mausfang über alle Kombinationen (`capture_wanted`), Freigabe-Nachrichten, Alt+Enter nur beim ersten Anschlag, und der Rundlauf Launcher schreibt `dgVoodoo.conf`, DLL liest daraus die Bildlage (mit `dist/dgVoodoo.conf`). Die Regeln stehen in `src/dinput-proxy/input_rules.h`.
+
+Weiter nur am echten Bildschirm prüfbar (Nachtest, Kanboard #3322): schwarze Ränder randlos und im Vollbild, Klicks an den Bildkanten, Fang und Alt+Tab, Alt+Enter hin und zurück.

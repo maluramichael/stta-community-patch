@@ -31,8 +31,10 @@ STTA ist ein 32-Bit-Programm ohne Manifest. Windows virtualisiert seine Schreibz
 
 - Startschalter (aus dem Code, Nvidia `0x401b10`): `debuglog` (Log-Meldungen zusätzlich als MessageBox "Debug Message"), `nomovies` (Intro überspringen), `nonexclusive` (DirectInput nicht exklusiv, Flags `0xA` statt `5`), `ConfigTest`.
 - Log: `btlog.log` im Spielordner, ab 1.1 immer.
-- `tools/run-test.ps1 -Dir ... -Name ... -Shots '8,15' -GameArgs 'debuglog nomovies'`: startet, bestätigt Dialoge des Spiels per `WM_KEYDOWN VK_RETURN` an das Dialogfenster (keine Tasten ans Vordergrundfenster), macht Screenshots nur vom Spielfenster (`PrintWindow`), beendet das Spiel. Screenshots landen in `~/.claude/screenshots/stta-community-patch/`.
-- `tools/shot.ps1 -Name ...`: Screenshot des laufenden Spielfensters.
+- `tools/run-test.ps1 -Dir ... -Name ... -Shots '8,15'`: startet im Hintergrund (ohne Fokus, `sound 0`, `nomovies`), bestätigt Dialoge des Spiels per `WM_KEYDOWN VK_RETURN` an das Dialogfenster (keine Tasten ans Vordergrundfenster), macht Screenshots nur vom Spielfenster (`PrintWindow`), beendet das Spiel und meldet, wie oft das Spiel in den Stichproben vorn war. Der Registry-Zweig des Spiels wird gesichert und zurückgespielt. `-Clicks '10:474,446,klick'` bedient das Spiel über den Testkanal, `-KeepRunning` lässt es laufen.
+- `tools/game-input.ps1 -ProcessId ... -Click '556,447' -Name ...`: ein Klick ins laufende Spiel mit Screenshot danach.
+- `tools/shot.ps1 -ProcessId ... -Name ...`: Screenshot des Fensters dieses Prozesses.
+- `tools/shot-launcher.ps1 -Exe ...\sttalauncher.exe -Name ...`: Launcher oder Setup im Hintergrund aufnehmen.
 - Frida (über REA): `instrument_with_frida` im Spawn-Modus. Frida startet den Prozess im eigenen Arbeitsverzeichnis, das Skript muss zuerst `SetCurrentDirectoryA(<Spielordner>)` aufrufen. Unter dgVoodoo wird die D3D.dll verschoben geladen (bei `0x1340000` statt `0x10000000`), Hooks relativ zur Ladeadresse setzen.
 - Absturzdetails: Windows-Ereignisprotokoll, Anwendung, Ereignis 1000 (Modul und Offset).
 

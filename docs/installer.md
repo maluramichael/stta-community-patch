@@ -111,7 +111,7 @@ Danach `CurrentLocale` (vom Launcher neu angelegt, Wert `eng` wie die Voreinstel
 
 **Nicht getestet:**
 
-- **Windows 10/11 ohne Wrapper:** Dort startet das Spiel nur mit einem DirectDraw-Wrapper wie dgVoodoo2 ([testaufbau.md](testaufbau.md), nativ "Reinstall Required"). Für die Tests oben lagen `DDraw.dll`, `D3DImm.dll` und `dgVoodoo.conf` von Hand im Spielordner. Bis 0.2.0 enthält das Setup keinen Wrapper, ab der nächsten Version bringt es dgVoodoo2 mit (Tests in [anzeige.md](anzeige.md)).
+- **Windows 10/11 ohne Wrapper:** Dort startet das Spiel nur mit einem DirectDraw-Wrapper wie dgVoodoo2 ([testaufbau.md](testaufbau.md), nativ "Reinstall Required"). Für die Tests oben lagen `DDraw.dll`, `D3DImm.dll` und `dgVoodoo.conf` von Hand im Spielordner. Bis 0.2.0 enthält das Setup keinen Wrapper, seit 0.3.0 bringt es dgVoodoo2 mit (Tests in [anzeige.md](anzeige.md)).
 
 - Spielordner unter `C:\Program Files` mit UAC-Abfrage (runas-Weg): Die Abfrage läuft auf dem sicheren Desktop, den die Testskripte nicht bedienen.
 - Unter XP, ob der Eintrag unter `HKCU\...\Uninstall` in "Software" der Systemsteuerung erscheint (die Deinstallation über den Launcher ist geprüft).
