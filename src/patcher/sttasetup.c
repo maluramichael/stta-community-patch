@@ -269,17 +269,16 @@ static int browse_for_game(HWND owner, wchar_t *out)
 
 static int make_shortcut(const wchar_t *dir, wchar_t *lnk)
 {
-    wchar_t desk[MAX_PATH], target[MAX_PATH], icon[MAX_PATH];
+    wchar_t desk[MAX_PATH], target[MAX_PATH];
     IShellLinkW *sl;
     IPersistFile *pf;
     int ok = 0;
     if (!SHGetSpecialFolderPathW(NULL, desk, CSIDL_DESKTOPDIRECTORY, TRUE) || !join(lnk, desk, SHORTCUT_NAME)) return 0;
     join(target, dir, LAUNCHER_EXE);
-    join(icon, dir, L"StarshipTroopers.exe");
     if (FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&sl))) return 0;
     sl->lpVtbl->SetPath(sl, target);
     sl->lpVtbl->SetWorkingDirectory(sl, dir);
-    sl->lpVtbl->SetIconLocation(sl, icon, 0);
+    sl->lpVtbl->SetIconLocation(sl, target, 0);
     sl->lpVtbl->SetDescription(sl, L"Starship Troopers: Terran Ascendancy with the community patch");
     if (SUCCEEDED(sl->lpVtbl->QueryInterface(sl, &IID_IPersistFile, (void **)&pf))) {
         ok = SUCCEEDED(pf->lpVtbl->Save(pf, lnk, TRUE));
@@ -304,7 +303,7 @@ static void register_uninstall(const wchar_t *dir, const wchar_t *lnk)
     reg_set_str(k, L"InstallLocation", dir);
     wsprintfW(buf, L"\"%s\\%s\" /uninstall \"%s\"", dir, LAUNCHER_EXE, dir);
     reg_set_str(k, L"UninstallString", buf);
-    wsprintfW(buf, L"%s\\StarshipTroopers.exe,0", dir);
+    wsprintfW(buf, L"%s\\%s,0", dir, LAUNCHER_EXE);
     reg_set_str(k, L"DisplayIcon", buf);
     if (lnk) reg_set_str(k, L"Shortcut", lnk);
     reg_set_dword(k, L"NoModify", 1);
@@ -496,15 +495,22 @@ static void header_paint(HWND dlg, const wchar_t *title, const wchar_t *sub)
     EndPaint(dlg, &ps);
 }
 
-static void use_game_icon(HWND dlg, const wchar_t *dir)
+/* Fenster und Taskleiste: unser Icon (Ressource 1), damit man den Patch vom Original unterscheidet */
+static void use_own_icon(HWND dlg)
+{
+    HINSTANCE inst = GetModuleHandleW(NULL);
+    SendMessageW(dlg, WM_SETICON, ICON_BIG, (LPARAM)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON,
+                 GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), 0));
+    SendMessageW(dlg, WM_SETICON, ICON_SMALL, (LPARAM)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON,
+                 GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0));
+}
+
+/* Kopfzeile des Launchers: das Icon aus der Exe des Spielers, zur Laufzeit gelesen */
+static void use_game_icon(const wchar_t *dir)
 {
     wchar_t exe[MAX_PATH];
-    HICON small_icon = NULL;
     join(exe, dir, L"StarshipTroopers.exe");
-    if (ExtractIconExW(exe, 0, &header_icon, &small_icon, 1) > 0) {
-        SendMessageW(dlg, WM_SETICON, ICON_BIG, (LPARAM)header_icon);
-        SendMessageW(dlg, WM_SETICON, ICON_SMALL, (LPARAM)small_icon);
-    }
+    ExtractIconExW(exe, 0, &header_icon, NULL, 1);
 }
 
 /* ---------- Setup-Fenster ---------- */
@@ -589,6 +595,7 @@ static INT_PTR CALLBACK setup_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
     case WM_INITDIALOG: {
         const struct setup_args *a = (const struct setup_args *)lp;
+        use_own_icon(dlg);
         log_hwnd = GetDlgItem(dlg, IDC_LOG);
         ShowWindow(log_hwnd, SW_HIDE);   /* erscheint mit der ersten Meldung */
         CheckDlgButton(dlg, IDC_SHORTCUT, a->noshortcut ? BST_UNCHECKED : BST_CHECKED);
@@ -924,7 +931,8 @@ static INT_PTR CALLBACK launcher_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     (void)lp;
     switch (msg) {
     case WM_INITDIALOG:
-        use_game_icon(dlg, game_dir);
+        use_own_icon(dlg);
+        use_game_icon(game_dir);
         launcher_init(dlg);
         return !background;
     case WM_PAINT:

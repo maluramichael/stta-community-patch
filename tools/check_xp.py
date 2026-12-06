@@ -48,7 +48,7 @@ XP_IMPORTS["user32.dll"] |= {
 }
 # Hintergrundmodus der Dialoge, alle seit Windows 2000
 XP_IMPORTS["user32.dll"] |= {"CreateDialogParamW", "DestroyWindow", "DispatchMessageW", "GetMessageW", "IsDialogMessageW",
-                             "PostQuitMessage", "TranslateMessage"}
+                             "PostQuitMessage", "TranslateMessage", "LoadImageW"}
 XP_IMPORTS["kernel32.dll"] |= {"GetEnvironmentVariableW", "lstrcmpW", "GetCommandLineA"}
 XP_IMPORTS["shell32.dll"] |= {"ExtractIconExW", "SHGetSpecialFolderPathW", "ShellExecuteExW"}
 XP_IMPORTS["ole32.dll"] |= {"CoCreateInstance"}
