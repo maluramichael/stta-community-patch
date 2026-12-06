@@ -112,6 +112,7 @@ static HWND start_foreground;   /* im Hintergrundmodus: Fenster, das beim Laden 
 static int diag;            /* STTAFIX_DIAG: Fenster, Bildlage und Cursor jede Sekunde ins Log */
 static int fit_mode;        /* FIT_* aus cursor_map.h, aus dgVoodoo.conf */
 static int altenter_saves;  /* dgVoodoo schaltet mit Alt+Enter um: Modus in der Registry mitschreiben */
+static int has_wrapper;     /* dgVoodoo.conf gelesen. Ohne sie (XP, Vista, 7 nativ) bleibt das Fenster, wie es ist */
 
 static void mem_copy(void *dst, const void *src, size_t n)
 {
@@ -188,6 +189,14 @@ static unsigned int __cdecl cpu_speed_hook(void)
     log_line("sttafix: CPU-Takt gemessen: QPC-Frequenz %lu Hz (oberes Wort %lu), Ergebnis %u Hz",
              (DWORD)freq.LowPart, (DWORD)freq.HighPart, hz);
     return hz;
+}
+
+/* Hintergrundmodus: Das Spiel bzw. dgVoodoo aktiviert sein Fenster beim Start und nimmt so den Vordergrund, lange
+   bevor die Maus-Routine ihn zurückgeben kann. Der Haken im Haupt-Thread lehnt jede Aktivierung ab. */
+static LRESULT CALLBACK no_activate_hook(int code, WPARAM wp, LPARAM lp)
+{
+    if (code == HCBT_ACTIVATE) return 1;
+    return CallNextHookEx(NULL, code, wp, lp);
 }
 
 static int movie_clicked;   /* setzt die Maus-Routine bei einem neuen Tastendruck */
@@ -295,7 +304,10 @@ static LRESULT CALLBACK game_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 static int covers_monitor(HWND hwnd)
 {
     RECT w;
-    return GetWindowRect(hwnd, &w) && covers_screen(&w, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+    MONITORINFO mi;
+    mi.cbSize = sizeof mi;
+    return GetWindowRect(hwnd, &w) && GetMonitorInfoA(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi) &&
+           covers_rect(&w, &mi.rcMonitor);
 }
 
 /* Fenstermodus: Das Spiel legt sein Fenster (ohne Rahmen) so groß an, als hätte es einen Rahmen, unter
@@ -309,10 +321,14 @@ static void size_window(HWND hwnd, int game_w, int game_h)
     RECT wa, r;
     int x, y, w, h;
     DWORD style, ex;
+    MONITORINFO mi;
+    if (!has_wrapper) return;
     if (game_w <= 0 || game_h <= 0 || (game_w == size_done_w && game_h == size_done_h)) return;
     size_done_w = game_w;
     size_done_h = game_h;
-    if (!SystemParametersInfoA(SPI_GETWORKAREA, 0, &wa, 0)) return;
+    mi.cbSize = sizeof mi;
+    if (!GetMonitorInfoA(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) return;
+    wa = mi.rcWork;
     style = (DWORD)GetWindowLongA(hwnd, GWL_STYLE);
     ex = (DWORD)GetWindowLongA(hwnd, GWL_EXSTYLE);
     SetRect(&r, 0, 0, 0, 0);
@@ -427,6 +443,7 @@ static void read_wrapper_conf(void)
     ReadFile(f, buf, sizeof buf, &n, NULL);
     CloseHandle(f);
     fit_mode = dgv_fit(buf, n);
+    has_wrapper = 1;
     altenter_saves = dgv_get(buf, n, "DisableAltEnterToToggleScreenMode", v, sizeof v) && lstrcmpA(v, "false") == 0;
     log_line("sttafix: dgVoodoo.conf gelesen, Bildlage %d (0 ganze Fläche, 1 Seitenverhältnis, 2 ganzzahlig, 3 mittig), "
              "Alt+Enter merken %d", fit_mode, altenter_saves);
@@ -445,7 +462,10 @@ static void install_patches(void)
     {
         char v[8] = "";
         background = GetEnvironmentVariableA("STTAFIX_BACKGROUND", v, sizeof v) > 0 && lstrcmpA(v, "0") != 0;
-        if (background) start_foreground = GetForegroundWindow();
+        if (background) {
+            start_foreground = GetForegroundWindow();
+            SetWindowsHookExA(WH_CBT, no_activate_hook, NULL, GetCurrentThreadId());
+        }
     }
     {
         char v[8] = "";

@@ -19,10 +19,10 @@ static int is_alt_enter(UINT msg, WPARAM wp, LPARAM lp)
     return msg == WM_SYSKEYDOWN && wp == VK_RETURN && (lp & (1 << 29)) != 0 && (lp & (1 << 30)) == 0;
 }
 
-/* randlos oder Vollbild: Fenster deckt den Bildschirm ab */
-static int covers_screen(const RECT *w, int screen_w, int screen_h)
+/* randlos oder Vollbild: Fenster deckt seinen Monitor ab */
+static int covers_rect(const RECT *w, const RECT *monitor)
 {
-    return w->left <= 0 && w->top <= 0 && w->right >= screen_w && w->bottom >= screen_h;
+    return w->left <= monitor->left && w->top <= monitor->top && w->right >= monitor->right && w->bottom >= monitor->bottom;
 }
 
 /* armed: im Fenster wurde ins Bild geklickt. covers: randlos/Vollbild, dann ohne Klick. */

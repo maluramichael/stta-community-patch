@@ -69,11 +69,12 @@ static void test_display_modes(void)
 static void test_capture_rules(void)
 {
     RECT full = { 0, 0, 1920, 1080 }, over = { -10, -10, 1930, 1090 }, win = { 100, 100, 740, 580 };
+    RECT second = { 1920, 0, 4480, 1440 };
     LPARAM alt = 1 << 29, repeat = 1 << 30;
     int bg, fg, iconic, armed, covers;
 
-    check(covers_screen(&full, 1920, 1080) && covers_screen(&over, 1920, 1080), "randlos deckt den Bildschirm");
-    check(!covers_screen(&win, 1920, 1080), "Fenster deckt ihn nicht");
+    check(covers_rect(&full, &full) && covers_rect(&over, &full) && covers_rect(&second, &second), "randlos deckt seinen Monitor");
+    check(!covers_rect(&win, &full) && !covers_rect(&full, &second), "Fenster deckt ihn nicht");
     for (bg = 0; bg < 2; bg++) for (fg = 0; fg < 2; fg++) for (iconic = 0; iconic < 2; iconic++)
         for (armed = 0; armed < 2; armed++) for (covers = 0; covers < 2; covers++)
             check(capture_wanted(bg, fg, iconic, armed, covers) == (bg == 0 && fg == 1 && iconic == 0 && (armed || covers)),
