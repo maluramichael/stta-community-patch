@@ -1,5 +1,10 @@
-# Startet einen STTA-Stand, bestätigt Dialoge des Spiels gezielt, macht Fenster-Screenshots und beendet das Spiel.
-#   pwsh tools/run-test.ps1 -Dir <Testordner>\nvidia-dgv -Name nvidia-dgv -Shots '8,15,25' -GameArgs debuglog
+# Startet einen STTA-Stand im Hintergrund, bestätigt Dialoge des Spiels gezielt, macht Fenster-Screenshots und
+# beendet das Spiel.
+#   pwsh tools/run-test.ps1 -Dir <Testordner>\nvidia-dgv -Name menu -Shots '8,15,25'
+#   pwsh tools/run-test.ps1 -Dir ... -Name mission -Clicks '12:320,240,klick;18:100,200,klick' -Shots '16,40'
+# Hintergrund (Vorgabe): Fenster hinten ohne Fokus (STTAFIX_BACKGROUND), ohne Ton (Startschalter "sound 0"), und
+# am Ende steht, wie oft das Spiel in den Stichproben vorn war. -Visible schaltet das ab. Der Registry-Zweig des
+# Spiels (VirtualStore) wird vorher gesichert und nachher zurückgespielt.
 # Es werden keine Tasten an das Vordergrundfenster geschickt: Dialoge des Spielprozesses werden per
 # VK_RETURN direkt an das Dialogfenster bestätigt, Screenshots nehmen nur das Spielfenster auf (PrintWindow).
 param(
@@ -7,9 +12,12 @@ param(
     [Parameter(Mandatory)] [string] $Name,
     [string] $Shots = '8,15,25',      # Sekunden nach Start, kommagetrennt (pwsh -File kennt keine Arrays)
     [string] $OutDir = "$HOME\.claude\screenshots\stta-community-patch",
-    [string] $GameArgs = '',          # Kommandozeile fürs Spiel, z. B. 'debuglog'
-    [switch] $KeepRunning,            # Spiel am Ende nicht beenden
-    [switch] $TestInput               # STTAFIX_TEST=1 setzen: Proxy-DLL nimmt Cursor/Klick aus sttafix-input.txt
+    [string] $GameArgs = 'nomovies',  # Kommandozeile fürs Spiel, z. B. 'nomovies debuglog'
+    [string] $Clicks = '',            # 'Sekunde:x,y[,klick];...' in Spielkoordinaten, über sttafix-input.txt
+    [hashtable] $Registry = @{},      # Werte für tools/set-registry.ps1, z. B. @{ FullScreen = 0 }
+    [switch] $KeepRunning,            # Spiel am Ende nicht beenden (Registry bleibt dann gesetzt)
+    [switch] $TestInput,              # STTAFIX_TEST=1 setzen: Proxy-DLL nimmt Cursor/Klick aus sttafix-input.txt
+    [switch] $Visible                 # nicht im Hintergrund, mit Ton
 )
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
@@ -26,6 +34,7 @@ public static class Win {
   [DllImport("user32.dll")] public static extern int GetDlgItemText(IntPtr h, int id, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] public struct SI {
     public int cb; public string r, desk, title; public int x, y, xs, ys, xc, yc, fill, flags; public short show, r2;
@@ -84,24 +93,47 @@ function Save-GameWindow([int] $procId, [string] $path) {
     "screenshot $path ({0}x{1}, Fenster '{2}', Klasse {3})" -f $width, $height, $w.Title, $w.Class
 }
 
+if (Get-Process StarshipTroopers -ErrorAction SilentlyContinue) { 'Es läuft schon eine StarshipTroopers.exe (andere Session?), kein Start'; exit 1 }
 $log = Join-Path $Dir 'btlog.log'
 if (Test-Path $log) { Remove-Item $log -Force }
-if ($TestInput) { $env:STTAFIX_TEST = '1' } else { Remove-Item Env:STTAFIX_TEST -ErrorAction SilentlyContinue }
+Remove-Item (Join-Path $Dir 'sttafix.log'), (Join-Path $Dir 'sttafix-input.txt') -ErrorAction SilentlyContinue
+$steps = @($Clicks -split ';' | Where-Object { $_ } | ForEach-Object {
+    $t, $v = $_ -split ':', 2; [pscustomobject]@{ At = [double]$t; Input = ($v -replace ',', ' ') } })
+if ($steps -or $TestInput) { $env:STTAFIX_TEST = '1' } else { Remove-Item Env:STTAFIX_TEST -ErrorAction SilentlyContinue }
+if ($Visible) {
+    Remove-Item Env:STTAFIX_BACKGROUND, Env:STTAFIX_DIAG -ErrorAction SilentlyContinue
+} else {
+    $env:STTAFIX_BACKGROUND = '1'; $env:STTAFIX_DIAG = '1'; $GameArgs = "$GameArgs sound 0"
+}
+$bts = 'HKCU\Software\Classes\VirtualStore\MACHINE\SOFTWARE\WOW6432Node\BTS'
+$backup = Join-Path $env:TEMP "sttafix-bts-$PID.reg"
+reg export $bts $backup /y > $null 2>&1
+$haveBackup = $LASTEXITCODE -eq 0
+if ($Registry.Count) { & "$PSScriptRoot\set-registry.ps1" @Registry > $null }
+
+$times = @($Shots -split ',' | ForEach-Object { [int]$_ })
+$next = 0; $step = 0; $samples = 0; $front = 0; $firstFront = $null; $lastFront = $null
 $start = Get-Date
 $gamePid = [Win]::StartNoActivate((Join-Path $Dir 'StarshipTroopers.exe'), $GameArgs, $Dir)
 if ($gamePid -lt 0) { 'Start fehlgeschlagen'; exit 1 }
 $p = Get-Process -Id $gamePid
-$times = $Shots -split ',' | ForEach-Object { [int]$_ }
-$end = ($times | Measure-Object -Maximum).Maximum
-$next = 0
-while (((Get-Date) - $start).TotalSeconds -lt $end -and -not $p.HasExited) {
-    Confirm-Dialogs $p.Id
+$null = $p.Handle   # sonst ist ExitCode nach dem Ende leer
+while ($next -lt $times.Count -and -not $p.HasExited) {
     $now = ((Get-Date) - $start).TotalSeconds
+    $fg = 0; [void][Win]::GetWindowThreadProcessId([Win]::GetForegroundWindow(), [ref]$fg)
+    $samples++
+    if ($fg -eq $gamePid) { $front++; if ($null -eq $firstFront) { $firstFront = $now }; $lastFront = $now }
+    Confirm-Dialogs $p.Id
+    if ($step -lt $steps.Count -and $now -ge $steps[$step].At) {
+        Set-Content -NoNewline -Path (Join-Path $Dir 'sttafix-input.txt') -Value $steps[$step].Input
+        "{0,5:n1}s Eingabe {1}" -f $now, $steps[$step].Input
+        $step++
+    }
     if ($next -lt $times.Count -and $now -ge $times[$next]) {
         Save-GameWindow $p.Id (Join-Path $OutDir ("{0}-{1:00}s.png" -f $Name, $times[$next]))
         $next++
     }
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Milliseconds 50
 }
 if ($p.HasExited) {
     "exited after {0:n1}s with code 0x{1:X8}" -f ($p.ExitTime - $start).TotalSeconds, $p.ExitCode
@@ -110,5 +142,10 @@ if ($p.HasExited) {
 } else {
     "still running after {0:n1}s, killing" -f ((Get-Date) - $start).TotalSeconds
     Stop-Process -Id $p.Id -Force
+    $p.WaitForExit(5000) > $null
 }
-if (Test-Path $log) { "--- btlog.log (Ende)"; Get-Content $log -Tail 40 }
+"Vordergrund: $front von $samples Stichproben gehörten dem Spiel" + $(if ($front) { " ({0:n1}s bis {1:n1}s)" -f $firstFront, $lastFront })
+if (-not $KeepRunning -and $haveBackup) { reg import $backup > $null 2>&1; Remove-Item $backup }
+if (Test-Path $log) { "--- btlog.log (Ende)"; Get-Content $log -Tail 12 }
+$fixlog = Join-Path $Dir 'sttafix.log'
+if (Test-Path $fixlog) { "--- sttafix.log"; Get-Content $fixlog | Where-Object { $_ -notmatch '^diag' }; Get-Content $fixlog | Where-Object { $_ -match '^diag' } | Select-Object -Last 2 }

@@ -1,17 +1,20 @@
-# Screenshot nur des STTA-Fensters (Klasse "Starship Troopers") per PrintWindow, ohne Fokuswechsel.
-#   pwsh tools/shot.ps1 -Name nvidia-optionen
-param([Parameter(Mandatory)] [string] $Name, [string] $OutDir = "$HOME\.claude\screenshots\stta-community-patch")
+# Screenshot des Fensters eines laufenden STTA-Prozesses per PrintWindow, ohne Fokuswechsel. Gesucht wird nach der
+# Prozess-ID, nicht nach der Fensterklasse: die träfe auch das Spiel einer parallel laufenden Session.
+#   pwsh tools/shot.ps1 -ProcessId 1234 -Name nvidia-optionen
+param([Parameter(Mandatory)] [int] $ProcessId, [Parameter(Mandatory)] [string] $Name,
+      [string] $OutDir = "$HOME\.claude\screenshots\stta-community-patch")
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class Shot {
-  [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
   [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Ri, B; }
 }
 '@
-$h = [Shot]::FindWindow('Starship Troopers', [NullString]::Value)
+[void][Shot]::SetProcessDPIAware()
+$h = (Get-Process -Id $ProcessId).MainWindowHandle
 if ($h -eq [IntPtr]::Zero) { 'kein Spielfenster'; exit 1 }
 $r = [Shot+R]::new(); [void][Shot]::GetWindowRect($h, [ref]$r)
 $bmp = [System.Drawing.Bitmap]::new($r.Ri - $r.L, $r.B - $r.T)
