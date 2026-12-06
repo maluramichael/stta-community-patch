@@ -40,11 +40,10 @@
  */
 #include <windows.h>
 #include <stdarg.h>
-#include "cursor_map.h"
+#include "input_rules.h"
 #include "locale_fill.h"
 #include "cpu_speed.h"
 #include "test_input.h"
-#include "dgvconf.h"
 #include <intrin.h>
 
 typedef HRESULT (WINAPI *DirectInputCreateEx_t)(HINSTANCE, DWORD, REFIID, LPVOID *, void *);
@@ -256,13 +255,12 @@ static void toggle_saved_fullscreen(void)
 
 static LRESULT CALLBACK game_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    if ((msg == WM_ACTIVATEAPP && !wp) || msg == WM_KILLFOCUS || (msg == WM_ACTIVATE && LOWORD(wp) == WA_INACTIVE) ||
-        msg == WM_ENTERSIZEMOVE) {
+    if (releases_capture(msg, wp)) {
         release_clip();
         armed = 0;
     }
     if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) armed = 1;
-    if (msg == WM_SYSKEYDOWN && wp == VK_RETURN && (lp & (1 << 29)) && !(lp & (1 << 30)) && altenter_saves && !background) {
+    if (is_alt_enter(msg, wp, lp) && altenter_saves && !background) {
         release_clip();
         armed = 0;
         toggle_saved_fullscreen();
@@ -274,8 +272,7 @@ static LRESULT CALLBACK game_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 static int covers_monitor(HWND hwnd)
 {
     RECT w;
-    return GetWindowRect(hwnd, &w) && w.left <= 0 && w.top <= 0 &&
-           w.right >= GetSystemMetrics(SM_CXSCREEN) && w.bottom >= GetSystemMetrics(SM_CYSCREEN);
+    return GetWindowRect(hwnd, &w) && covers_screen(&w, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
 }
 
 /* Fenstermodus: Das Spiel legt sein Fenster (ohne Rahmen) so groß an, als hätte es einen Rahmen, unter
@@ -311,7 +308,7 @@ static void update_clip(HWND hwnd, const RECT *img)
 {
     RECT want, cur;
     POINT tl, br;
-    if (background || GetForegroundWindow() != hwnd || IsIconic(hwnd) || (!armed && !covers_monitor(hwnd))) {
+    if (!capture_wanted(background, GetForegroundWindow() == hwnd, IsIconic(hwnd), armed, covers_monitor(hwnd))) {
         release_clip();
         return;
     }
@@ -399,17 +396,12 @@ static void read_wrapper_conf(void)
     char path[MAX_PATH], v[32], buf[32768];
     HANDLE f;
     DWORD n = 0;
-    int factor0;
     if (!game_path(path, "dgVoodoo.conf")) return;
     f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (f == INVALID_HANDLE_VALUE) return;
     ReadFile(f, buf, sizeof buf, &n, NULL);
     CloseHandle(f);
-    factor0 = dgv_get(buf, n, "ImageScaleFactor", v, sizeof v) && v[0] == '0' && v[1] == 0;
-    if (dgv_get(buf, n, "ScalingMode", v, sizeof v)) {
-        if (lstrcmpA(v, "centered") == 0) fit_mode = factor0 ? FIT_INTEGER : FIT_CENTER;
-        else if (lstrcmpA(v, "stretched_ar") == 0 || lstrcmpA(v, "centered_ar") == 0) fit_mode = FIT_ASPECT;
-    }
+    fit_mode = dgv_fit(buf, n);
     altenter_saves = dgv_get(buf, n, "DisableAltEnterToToggleScreenMode", v, sizeof v) && lstrcmpA(v, "false") == 0;
     log_line("sttafix: dgVoodoo.conf gelesen, Bildlage %d (0 ganze Fläche, 1 Seitenverhältnis, 2 ganzzahlig, 3 mittig), "
              "Alt+Enter merken %d", fit_mode, altenter_saves);

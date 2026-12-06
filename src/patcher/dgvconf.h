@@ -61,4 +61,32 @@ static int dgv_set(char *buf, unsigned long *len, unsigned long cap, const char 
     return 1;
 }
 
+/* Anzeigemodus des Launchers. Werte für dgVoodoo 2.8x (Doku: dege.fw.hu/dgVoodoo2/ReadmeGeneral,
+   Kommentare in dgVoodoo.conf):
+   - randlos = Fenster mit "borderless,fullscreensize": so groß wie der Monitor, Bild darin skaliert.
+     "fake fullscreen" kann laut Doku nicht zentriert skalieren, deshalb nicht das.
+   - scharf = ScalingMode centered + ImageScaleFactor 0 (größter ganzzahliger Faktor, Pixel verdoppelt),
+     Rest schwarz. weich = stretched_ar, bilinear, Seitenverhältnis bleibt, Rest schwarz.
+   - CaptureMouse an, Alt+Enter schaltet um (dinput.dll merkt sich den Modus).
+   Rückgabe: Zahl der Schlüssel, die nicht gesetzt werden konnten. */
+enum { MODE_WINDOW, MODE_BORDERLESS, MODE_FULLSCREEN };
+
+static int dgv_apply_display(char *buf, unsigned long *len, unsigned long cap, int mode, int sharp)
+{
+    int missed = 0;
+    missed += !dgv_set(buf, len, cap, "FullScreenMode", mode == MODE_FULLSCREEN ? "true" : "false");
+    /* bei Vollbild unverändert: Alt+Enter aus randlos landet im Vollbild (Registry "Full Screen" = 1), randlos
+       soll dann beim Zurückschalten erhalten bleiben */
+    if (mode != MODE_FULLSCREEN)
+        missed += !dgv_set(buf, len, cap, "WindowedAttributes", mode == MODE_BORDERLESS ? "borderless,fullscreensize" : "");
+    missed += !dgv_set(buf, len, cap, "CenterAppWindow", "true");
+    missed += !dgv_set(buf, len, cap, "KeepWindowAspectRatio", "true");
+    missed += !dgv_set(buf, len, cap, "CaptureMouse", "true");
+    missed += !dgv_set(buf, len, cap, "ScalingMode", sharp ? "centered" : "stretched_ar");
+    missed += !dgv_set(buf, len, cap, "ImageScaleFactor", sharp ? "0" : "1");
+    missed += !dgv_set(buf, len, cap, "Resampling", sharp ? "pointsampled" : "bilinear");
+    missed += !dgv_set(buf, len, cap, "DisableAltEnterToToggleScreenMode", "false");
+    return missed;
+}
+
 #endif

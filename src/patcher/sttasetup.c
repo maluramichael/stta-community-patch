@@ -22,6 +22,9 @@
  * es liest zuerst HKCU\Software\Classes\VirtualStore\MACHINE\SOFTWARE[\WOW6432Node]\BTS, dann HKLM.
  * Der Launcher schreibt deshalb beide Stellen (HKLM nur, wenn er darf).
  *
+ * STTAFIX_BACKGROUND=1: Testlauf, Fenster ohne Aktivierung hinter allen anderen (Screenshots per PrintWindow).
+ * Ein von dort gestartetes Spiel erbt die Variable.
+ *
  * Ausgaben auf Englisch (öffentliches Paket), Kommentare deutsch wie im übrigen Repo.
  */
 #include <windows.h>
@@ -53,6 +56,7 @@ static int loglen, mute, quiet, elevated_run;
 static wchar_t lastmsg[1100];
 static HWND log_hwnd;
 static wchar_t self_path[MAX_PATH], self_dir[MAX_PATH];
+static int background, dialog_result;
 
 static void say(const wchar_t *fmt, ...)
 {
@@ -404,6 +408,36 @@ static int run_uninstall(const wchar_t *dir, DWORD wait_pid, int yes)
     return rc;
 }
 
+/* ---------- Dialoge starten und schließen ---------- */
+
+/* Im Hintergrundmodus nicht modal: DialogBox würde das Fenster aktivieren. Dort wirkt EndDialog nicht. */
+static int run_dialog(int id, DLGPROC proc, LPARAM param)
+{
+    HWND dlg;
+    MSG msg;
+    if (!background) return (int)DialogBoxParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(id), NULL, proc, param);
+    dlg = CreateDialogParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(id), NULL, proc, param);
+    if (!dlg) return 2;
+    SetWindowPos(dlg, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    while (GetMessageW(&msg, NULL, 0, 0) > 0)
+        if (!IsDialogMessageW(dlg, &msg)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    return dialog_result;
+}
+
+static void close_dialog(HWND dlg, int rc)
+{
+    if (!background) {
+        EndDialog(dlg, rc);
+        return;
+    }
+    dialog_result = rc;
+    DestroyWindow(dlg);
+    PostQuitMessage(0);
+}
+
 /* ---------- Kopfzeile beider Fenster ---------- */
 
 static HFONT title_font, sub_font;
@@ -521,12 +555,12 @@ static void setup_install(HWND dlg)
     if (setup_done) {
         join(exe, dir, LAUNCHER_EXE);
         relaunch(exe, NULL, 0);
-        EndDialog(dlg, 0);
+        close_dialog(dlg, 0);
         return;
     }
     if (!elevated_run && needs_elevation(dir)) {
         wsprintfW(args, L"/install \"%s\"%s", dir, shortcut ? L"" : L" /noshortcut");
-        if (relaunch(self_path, args, 1)) EndDialog(dlg, 0);
+        if (relaunch(self_path, args, 1)) close_dialog(dlg, 0);
         return;
     }
     EnableWindow(GetDlgItem(dlg, IDOK), FALSE);
@@ -560,7 +594,7 @@ static INT_PTR CALLBACK setup_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         SetDlgItemTextW(dlg, IDC_DIR, dir);   /* löst EN_CHANGE und damit setup_refresh aus */
         setup_refresh(dlg);
         if (a->autostart) PostMessageW(dlg, WM_COMMAND, IDOK, 0);
-        return TRUE;
+        return !background;   /* FALSE: Windows setzt keinen Fokus */
     }
     case WM_PAINT:
         header_paint(dlg, L"Starship Troopers", L"Terran Ascendancy  \x00b7  Community Patch " VERSION_W L"  \x00b7  Setup");
@@ -579,10 +613,10 @@ static INT_PTR CALLBACK setup_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         case IDC_UNINSTALL:
             GetDlgItemTextW(dlg, IDC_DIR, game_dir, MAX_PATH);
             trim_dir(game_dir);
-            EndDialog(dlg, RUN_UNINSTALL);   /* run() deinstalliert, wenn das Fenster zu ist */
+            close_dialog(dlg, RUN_UNINSTALL);   /* run() deinstalliert, wenn das Fenster zu ist */
             return TRUE;
         case IDCANCEL:
-            EndDialog(dlg, setup_done ? 0 : 1);
+            close_dialog(dlg, setup_done ? 0 : 1);
             return TRUE;
         }
         break;
@@ -705,7 +739,6 @@ static void collect_modes(void)
 /* Anzeige über dgVoodoo2 (Windows 10/11): liegen DDraw.dll und dgVoodoo.conf im Spielordner, schreibt der
    Launcher Modus und Skalierung in die Conf. Ohne dgVoodoo (XP nativ) gibt es nur Fenster und Vollbild
    über den Registry-Wert des Spiels. */
-enum { MODE_WINDOW, MODE_BORDERLESS, MODE_FULLSCREEN };
 static const wchar_t *mode_name[] = { L"Window", L"Borderless", L"Full screen" };
 static int has_dgv;
 
@@ -721,12 +754,6 @@ static void dgv_detect(void)
     has_dgv = join(path, game_dir, L"DDraw.dll") && file_exists(path) && join(path, game_dir, L"dgVoodoo.conf") && file_exists(path);
 }
 
-/* Werte für dgVoodoo 2.8x (Doku: dege.fw.hu/dgVoodoo2/ReadmeGeneral, Kommentare in dgVoodoo.conf):
-   - randlos = Fenster mit "borderless,fullscreensize": so groß wie der Monitor, Bild darin skaliert.
-     "fake fullscreen" kann laut Doku nicht zentriert skalieren, deshalb nicht das.
-   - scharf = ScalingMode centered + ImageScaleFactor 0 (größter ganzzahliger Faktor, Pixel verdoppelt),
-     Rest schwarz. weich = stretched_ar, bilinear, Seitenverhältnis bleibt, Rest schwarz.
-   - CaptureMouse an, Alt+Enter schaltet um (dinput.dll merkt sich den Modus). */
 static int dgv_save(int mode, int sharp)
 {
     wchar_t path[MAX_PATH];
@@ -744,18 +771,7 @@ static int dgv_save(int mode, int sharp)
     CopyMemory(buf, old, len);
     HeapFree(GetProcessHeap(), 0, old);
     n = len;
-    dgv_set(buf, &n, len + 1024, "FullScreenMode", mode == MODE_FULLSCREEN ? "true" : "false");
-    /* bei Vollbild unverändert: Alt+Enter aus randlos landet im Vollbild (Registry "Full Screen" = 1), randlos
-       soll dann beim Zurückschalten erhalten bleiben */
-    if (mode != MODE_FULLSCREEN)
-        dgv_set(buf, &n, len + 1024, "WindowedAttributes", mode == MODE_BORDERLESS ? "borderless,fullscreensize" : "");
-    dgv_set(buf, &n, len + 1024, "CenterAppWindow", "true");
-    dgv_set(buf, &n, len + 1024, "KeepWindowAspectRatio", "true");
-    dgv_set(buf, &n, len + 1024, "CaptureMouse", "true");
-    dgv_set(buf, &n, len + 1024, "ScalingMode", sharp ? "centered" : "stretched_ar");
-    dgv_set(buf, &n, len + 1024, "ImageScaleFactor", sharp ? "0" : "1");
-    dgv_set(buf, &n, len + 1024, "Resampling", sharp ? "pointsampled" : "bilinear");
-    dgv_set(buf, &n, len + 1024, "DisableAltEnterToToggleScreenMode", "false");
+    dgv_apply_display(buf, &n, len + 1024, mode, sharp);
     ok = join(path, game_dir, L"dgVoodoo.conf") && write_file(path, (unsigned char *)buf, n);
     HeapFree(GetProcessHeap(), 0, buf);
     return ok;
@@ -903,21 +919,21 @@ static INT_PTR CALLBACK launcher_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     case WM_INITDIALOG:
         use_game_icon(dlg, game_dir);
         launcher_init(dlg);
-        return TRUE;
+        return !background;
     case WM_PAINT:
         header_paint(dlg, L"Starship Troopers", L"Terran Ascendancy  \x00b7  Community Patch " VERSION_W);
         return TRUE;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case IDOK:
-            if (launcher_save(dlg) && launcher_play(dlg)) EndDialog(dlg, 0);
+            if (launcher_save(dlg) && launcher_play(dlg)) close_dialog(dlg, 0);
             return TRUE;
         case IDC_UNINSTALL:
-            EndDialog(dlg, RUN_UNINSTALL);
+            close_dialog(dlg, RUN_UNINSTALL);
             return TRUE;
         case IDCANCEL:
             launcher_save(dlg);
-            EndDialog(dlg, 0);
+            close_dialog(dlg, 0);
             return TRUE;
         }
         break;
@@ -973,6 +989,11 @@ static int run(void)
     }
     if (mode == 1 && !game_ok(dir)) mode = 0;   /* ungültiger Ordner: normales Setup-Fenster */
     if (mode == 1) elevated_run = 1;             /* /install kommt vom Setup selbst, nicht noch einmal runas */
+    {
+        wchar_t v[8];
+        v[0] = 0;
+        background = GetEnvironmentVariableW(L"STTAFIX_BACKGROUND", v, 8) > 0 && lstrcmpW(v, L"0") != 0;
+    }
     InitCommonControls();
     CoInitialize(NULL);
 
@@ -983,11 +1004,11 @@ static int run(void)
         rc = do_install(dir, !a.noshortcut);
     } else if (mode == 0 && game_ok(self_dir) && core_is_installed(self_dir)) {
         lstrcpyW(game_dir, self_dir);
-        rc = (int)DialogBoxParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDD_LAUNCHER), NULL, launcher_proc, 0);
+        rc = run_dialog(IDD_LAUNCHER, launcher_proc, 0);
     } else {
         a.dir = dir;
         a.autostart = mode == 1;
-        rc = (int)DialogBoxParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDD_SETUP), NULL, setup_proc, (LPARAM)&a);
+        rc = run_dialog(IDD_SETUP, setup_proc, (LPARAM)&a);
     }
     if (rc == RUN_UNINSTALL) rc = run_uninstall(game_dir, 0, 0);
     if (quiet) write_quiet_log();

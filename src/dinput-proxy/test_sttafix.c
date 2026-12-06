@@ -1,11 +1,10 @@
 /* Tests für cursor_map, image_rect, dgVoodoo.conf (dgv_get/dgv_set), locale_fill, cpu_speed_hz und parse_test_input: ctest im Build-Ordner oder test_sttafix.exe direkt. */
 #include <stdio.h>
 #include <string.h>
-#include "cursor_map.h"
+#include "input_rules.h"
 #include "locale_fill.h"
 #include "cpu_speed.h"
 #include "test_input.h"
-#include "dgvconf.h"
 
 static int failures;
 
@@ -36,6 +35,55 @@ static void expect_rect(int mode, int gw, int gh, int cw, int ch, int ex, int ey
                mode, gw, gh, cw, ch, x, y, w, h, ex, ey, ew, eh);
         failures++;
     }
+}
+
+/* Launcher schreibt, dinput.dll liest: mit der ausgelieferten Conf (dist/dgVoodoo.conf) */
+static void test_display_modes(void)
+{
+    static char conf[40000];
+    static const int modes[] = { MODE_WINDOW, MODE_BORDERLESS, MODE_FULLSCREEN };
+    FILE *f = fopen(STTAFIX_DIST_CONF, "rb");
+    unsigned long len = f ? (unsigned long)fread(conf, 1, sizeof conf - 1024, f) : 0;
+    int m, sharp;
+    char v[64];
+    if (f) fclose(f);
+    check(len > 0, "dist/dgVoodoo.conf gelesen");
+    check(dgv_fit(conf, len) == FIT_INTEGER, "ausgelieferte Conf: scharf, ganzzahlig");
+    check(dgv_get(conf, len, "WindowedAttributes", v, sizeof v) && strcmp(v, "borderless,fullscreensize") == 0,
+          "ausgelieferte Conf: randlos");
+    for (m = 0; m < 3; m++) {
+        for (sharp = 0; sharp < 2; sharp++) {
+            check(dgv_apply_display(conf, &len, sizeof conf, modes[m], sharp) == 0, "alle Schlüssel stehen in der Conf");
+            check(dgv_fit(conf, len) == (sharp ? FIT_INTEGER : FIT_ASPECT), "DLL liest die Skalierung des Launchers");
+            check(dgv_get(conf, len, "FullScreenMode", v, sizeof v) &&
+                  strcmp(v, modes[m] == MODE_FULLSCREEN ? "true" : "false") == 0, "FullScreenMode");
+        }
+    }
+    dgv_apply_display(conf, &len, sizeof conf, MODE_BORDERLESS, 1);
+    dgv_apply_display(conf, &len, sizeof conf, MODE_FULLSCREEN, 1);
+    check(dgv_get(conf, len, "WindowedAttributes", v, sizeof v) && strcmp(v, "borderless,fullscreensize") == 0,
+          "Vollbild lässt randlos für den Rückweg stehen");
+}
+
+static void test_capture_rules(void)
+{
+    RECT full = { 0, 0, 1920, 1080 }, over = { -10, -10, 1930, 1090 }, win = { 100, 100, 740, 580 };
+    LPARAM alt = 1 << 29, repeat = 1 << 30;
+    int bg, fg, iconic, armed, covers;
+
+    check(covers_screen(&full, 1920, 1080) && covers_screen(&over, 1920, 1080), "randlos deckt den Bildschirm");
+    check(!covers_screen(&win, 1920, 1080), "Fenster deckt ihn nicht");
+    for (bg = 0; bg < 2; bg++) for (fg = 0; fg < 2; fg++) for (iconic = 0; iconic < 2; iconic++)
+        for (armed = 0; armed < 2; armed++) for (covers = 0; covers < 2; covers++)
+            check(capture_wanted(bg, fg, iconic, armed, covers) == (bg == 0 && fg == 1 && iconic == 0 && (armed || covers)),
+                  "Mausfang nur vorn, nicht minimiert, nie im Hintergrund, im Fenster erst nach Klick");
+    check(releases_capture(WM_ACTIVATEAPP, 0) && releases_capture(WM_KILLFOCUS, 0) &&
+          releases_capture(WM_ACTIVATE, WA_INACTIVE) && releases_capture(WM_ENTERSIZEMOVE, 0), "Freigabe bei Fokusverlust");
+    check(!releases_capture(WM_ACTIVATEAPP, 1) && !releases_capture(WM_ACTIVATE, WA_ACTIVE) &&
+          !releases_capture(WM_MOUSEMOVE, 0), "keine Freigabe beim Aktivieren");
+    check(is_alt_enter(WM_SYSKEYDOWN, VK_RETURN, alt), "Alt+Enter");
+    check(!is_alt_enter(WM_SYSKEYDOWN, VK_RETURN, alt | repeat), "gehaltenes Alt+Enter zählt einmal");
+    check(!is_alt_enter(WM_KEYDOWN, VK_RETURN, 0) && !is_alt_enter(WM_SYSKEYDOWN, VK_RETURN, 0), "Enter allein ist kein Umschalten");
 }
 
 int main(void)
@@ -98,6 +146,9 @@ int main(void)
     check(parse_test_input(in2, &x, &y, &w) && x == -5 && y == 7 && w[0] == 0, "negative Zahl ohne Wort");
     check(!parse_test_input(in3, &x, &y, &w), "keine Zahl");
     check(!parse_test_input(in4, &x, &y, &w), "nur eine Zahl");
+
+    test_display_modes();
+    test_capture_rules();
 
     if (failures == 0) printf("ok\n");
     return failures != 0;
