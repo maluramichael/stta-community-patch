@@ -25,6 +25,7 @@ Works on Windows XP SP3 up to Windows 11. On Windows 8 and later the setup adds 
 - A mouse that works on current hardware, kept inside the game picture.
 - No more crash at startup on fast CPUs.
 - Window, borderless or full screen, sharp whole-number or smooth scaling, Alt+Enter.
+- Intro movies are skipped by default. If you turn them on, a click, Esc or Space ends one.
 - A launcher for the game settings and a clean uninstall that restores your original files.
 
 | | |
@@ -152,6 +153,8 @@ Windows XP support without the old `v141_xp` toolset: all binaries skip the C ru
 See [`docs/testaufbau.md`](docs/testaufbau.md) (German) for the full setup: building an install from the CD without the installer, dgVoodoo2 in windowed mode, the registry values the game needs (`tools/set-registry.ps1`, no admin rights required thanks to registry virtualization), startup switches (`debuglog`, `nomovies`, `nonexclusive`), and scripts to start the game and take screenshots of its window only.
 
 ## Repository layout
+
+How the parts fit together: [`docs/architecture.md`](docs/architecture.md).
 
 | Path | Content |
 |---|---|

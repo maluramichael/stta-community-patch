@@ -41,7 +41,9 @@ Eine Exe, `sttasetup.exe` (im Paket `sttafix-setup.exe`), ist Setup und Launcher
 | Auflösung (Liste aus `EnumDisplaySettings`, ab 640x480), Farbtiefe 16/32 | `BTS\SPPD\v1.00.000\Display\{5D81...}\Preferences`: `Width`, `Height`, `BPP`, `TBPP` |
 | Anzeige Window/Borderless/Full screen, Skalierung Sharp/Smooth | `Full Screen` (ebenda) und, mit dgVoodoo im Spielordner, `dgVoodoo.conf`, siehe [anzeige.md](anzeige.md) |
 | Sprache (nur Sprachen, deren `locale\localedata.<xxx>` Text enthält) | `BTS\Locale\CurrentLocale` |
-| Intro überspringen | Startschalter `nomovies`, gemerkt in `HKCU\Software\STTACommunityPatch\NoMovies` |
+| Intro überspringen, Vorgabe an | Startschalter `nomovies`, gemerkt in `HKCU\Software\STTACommunityPatch\SkipIntro` (fehlt der Wert, gilt an) |
+
+**Intro-Filme (0.3.0, Kanboard #3427):** `sttalauncher.exe -skipintro` überspringt sie bei diesem Start, ohne die Einstellung zu ändern. Dasselbe kann das Spiel selbst (`StarshipTroopers.exe -skipintro`, die DLL setzt den Schalter an die Stelle von `nomovies`). Der neue Wert `SkipIntro` ersetzt `NoMovies`: Der Launcher von 0.2.0 hat `NoMovies = 0` bei jedem Speichern geschrieben, so wäre die Vorgabe "an" nie angekommen. Esc und Leertaste brechen einen Film im Original ab (`0x52d1a0`), die DLL ergänzt den Klick. Einen Original-Modus hat der Patch nicht. Die Filme sind Indeo 5: Windows 10/11 bringt den Codec nicht mit, dort zeigt das Spiel gleich das Menü. **Ungeprüft:** der Klick-Abbruch in einem laufenden Film (kein Rechner mit Codec zur Hand).
 
 Die englische CD bringt `localedata.ger`, `.fre` und `.spa` als leere Vorlagen mit (1002 Zeilen `lineN=` ohne Text, `localedata.eng` hat 692 Zeilen mit Text). Mit einer davon hätte das Spiel keine Menütexte, deshalb bietet der Launcher sie nicht an. Bei nur einer Sprache ist die Auswahl gesperrt. Stand `CurrentLocale` vorher auf einer leeren Sprache, schreibt der Launcher beim Speichern `eng`.
 
