@@ -6,3 +6,6 @@ work/
 *.rep/
 __pycache__/
 build/
+
+# graphify (lokaler Wissensgraph, per Hook aktuell)
+graphify-out/
