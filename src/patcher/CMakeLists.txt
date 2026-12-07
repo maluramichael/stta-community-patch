@@ -8,10 +8,21 @@ add_executable(sttapatch sttapatch.c)
 target_link_libraries(sttapatch PRIVATE kernel32 user32 shell32 ole32 advapi32)
 sttafix_xp(sttapatch entry CONSOLE)
 
-# Payload des Setups: dinput.dll und alle Deltas als RCDATA ab ID 2000. payload.h ordnet Namen zu.
+# Payload des Setups: dinput.dll, Lizenztexte, alle Deltas und dgVoodoo2 als RCDATA ab ID 2000. payload.h ordnet Namen zu.
 set(payload_h "/* Erzeugt von src/patcher/CMakeLists.txt */\nstatic const struct { const wchar_t *name; int id; } payload[] = {\n    { L\"dinput.dll\", 2000 },\n")
 set(payload_rc "2000 RCDATA \"$<TARGET_FILE:dinput>\"\n")
 set(id 2001)
+# Lizenz und NOTICE (Apache-2.0) legt das Setup immer in den Spielordner, mit CRLF für Notepad unter XP
+foreach(pair "LICENSE;sttafix-LICENSE.txt" "NOTICE;sttafix-NOTICE.txt")
+    list(GET pair 0 src)
+    list(GET pair 1 name)
+    # configure_file statt file(WRITE): file(WRITE) übersetzt unter Windows \n selbst in \r\n. @ONLY, die Texte
+    # enthalten kein @. configure_file trägt die Quelle selbst als Abhängigkeit ein.
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../../${src}" "${CMAKE_CURRENT_BINARY_DIR}/${name}" @ONLY NEWLINE_STYLE CRLF)
+    string(APPEND payload_h "    { L\"${name}\", ${id} },\n")
+    string(APPEND payload_rc "${id} RCDATA \"${CMAKE_CURRENT_BINARY_DIR}/${name}\"\n")
+    math(EXPR id "${id} + 1")
+endforeach()
 if(STTAFIX_DATA_DIR)
     file(GLOB deltas "${STTAFIX_DATA_DIR}/*.dlt")
     list(SORT deltas)

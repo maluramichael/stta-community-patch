@@ -32,7 +32,7 @@ Eine Exe, `sttasetup.exe` (im Paket `sttafix-setup.exe`), ist Setup und Launcher
 
 1. Spielordner suchen: eigener Ordner, dann `HKLM\...\App Paths\StarshipTroopers.exe`, dann Uninstall-Einträge mit "Starship Troopers" im Namen, dann `%ProgramFiles%\Hasbro Interactive\Starship Troopers` und `%ProgramFiles%\Starship Troopers`. auf dem XP-Testrechner (Installation mit dem Original-Installer) fand das Setup den Spielordner so von selbst. Welcher der Wege gegriffen hat, ist nicht einzeln geprüft. Der Original-Installer schreibt außerdem `HKLM\SOFTWARE\BTS\InstallOptions\TargetDir`, falls einmal ein weiterer Weg nötig ist. Findet sich nichts, wählt der Spieler den Ordner per "Browse...".
 2. Beim Ändern des Ordners erkennt das Setup die Fassung (SHA256 von Exe und D3D.dll) und zeigt sie an. Warnung, wenn der letzte Ordnername einen Punkt enthält (das Spiel startet dort nicht, siehe [testaufbau.md](testaufbau.md)).
-3. "Install": wie `sttapatch`. Ab Windows 8 kommt dgVoodoo2 dazu, wenn noch keine `DDraw.dll` im Spielordner liegt: `DDraw.dll` und `D3DImm.dll` unverändert aus 2.87.6, dazu `dist/dgVoodoo.conf`. Die Lizenz erlaubt das (ReadmeGeneral, Abschnitt 1: einzelne, unveränderte Dateien mit einem Spiel oder Mod), der Auftraggeber hat es am 05.12.2026 so entschieden. Außerdem `sttalauncher.exe`, Eintrag unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\STTACommunityPatch` (Anzeige unter "Apps") und auf Wunsch die Desktop-Verknüpfung "Starship Troopers (Community Patch)". Ist der Patch schon installiert, heißt der Knopf "Reinstall": erst zurücksetzen, dann neu installieren (so kommt auch eine neuere Version über eine ältere).
+3. "Install": wie `sttapatch`. Ab Windows 8 kommt dgVoodoo2 dazu, wenn noch keine `DDraw.dll` im Spielordner liegt: `DDraw.dll` und `D3DImm.dll` unverändert aus 2.87.6, dazu `dist/dgVoodoo.conf`. Die Lizenz erlaubt das (ReadmeGeneral, Abschnitt 1: einzelne, unveränderte Dateien mit einem Spiel oder Mod), der Auftraggeber hat es am 05.12.2026 so entschieden. Außerdem `sttalauncher.exe`, immer `sttafix-LICENSE.txt` und `sttafix-NOTICE.txt` (Apache-2.0 verlangt beide bei jeder Weitergabe, das Setup bettet sie ein; im Manifest als neu angelegt, die Deinstallation entfernt sie), Eintrag unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\STTACommunityPatch` (Anzeige unter "Apps") und auf Wunsch die Desktop-Verknüpfung "Starship Troopers (Community Patch)". Ist der Patch schon installiert, heißt der Knopf "Reinstall": erst zurücksetzen, dann neu installieren (so kommt auch eine neuere Version über eine ältere).
 
 ### Launcher
 
@@ -96,6 +96,18 @@ Kopien der unveränderten Installationen: `fresh10` nach `inst10` (7633 Dateien)
 | Erster Start ohne Registry-Werte (VirtualStore-Zweig `BTS` gelöscht), Play | Launcher legt alle Werte an, identisch mit `tools/set-registry.ps1` (`Driver`, `DirectDraw`, `D3D Driver`, `Z Depth` 16, `Palette` 0, `AutoMipMap` 1, Auflösung 1024x768x32). Den Spielstart dazu nicht ausgewertet: parallel lief ein Test der Session re-stta, der Screenshot traf deren Fenster |
 | Launcher auf 1.1-Installation von CD | nur "English" in der Auswahl, Auswahl gesperrt |
 | Setup-Fenster, Knopf "Uninstall" auf installiertem 1.1-Ordner | Rückfrage, Meldung "removed", alle Dateien byte-gleich außer `btlog.log` und `interface\textures\tcache\*.txf` (legt das Spiel an) |
+
+## Test am 07.12.2026: Lizenz und NOTICE (Testrechner,Windows 11)
+
+Setup aus `tools/build-setup.ps1` (Stand von Karte 3636), Kopie von `fresh10` (7633 Dateien, SHA256 vorher festgehalten). Den Apps-Eintrag unter HKCU vorher exportiert und danach zurückgespielt.
+
+| Test | Ergebnis |
+|---|---|
+| `sttasetup /install ... /noshortcut /quiet` | Rückgabe 0, `sttafix-LICENSE.txt` und `sttafix-NOTICE.txt` gleich `LICENSE` bzw. `NOTICE` mit CRLF, im Manifest als `N`, dazu Launcher und dgVoodoo2 |
+| `sttasetup /uninstall ... /yes /quiet` | Rückgabe 0, beide entfernt, alle 7633 Dateien byte-gleich, keine zusätzlichen |
+| Paket `sttafix-<version>.zip` | enthält `LICENSE.txt` und `NOTICE.txt` (BOM, CRLF) neben `LIESMICH.txt` und `README.txt` |
+
+Stolperstein: `file(WRITE)` übersetzt unter Windows `\n` selbst in `\r\n`. Ein vorher ersetztes `\r\n` wurde so zu `\r\r\n`. Deshalb erzeugt `configure_file(... NEWLINE_STYLE CRLF)` die eingebetteten Texte.
 
 ## Test am 30.11.2026 auf dem XP-Testrechner (Windows XP SP3)
 

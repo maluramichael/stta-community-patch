@@ -174,6 +174,25 @@ static int core_detect(const wchar_t *game, const struct patch_version **out)
     return 0;
 }
 
+/* Lizenz und NOTICE für den Spielordner: Apache-2.0 verlangt beide bei jeder Weitergabe. Das Setup bettet sie
+   ein (src/patcher/CMakeLists.txt), sie landen als neu angelegte Dateien im Manifest, die Deinstallation
+   entfernt sie wieder. Füllt extra und gibt die Zahl der Einträge zurück, 0 wenn das Paket sie nicht enthält. */
+static const wchar_t *const license_files[2] = { L"sttafix-LICENSE.txt", L"sttafix-NOTICE.txt" };
+
+static int core_license_files(struct todo *extra)
+{
+    int i;
+    for (i = 0; i < 2; i++) {
+        extra[i].rel = license_files[i];
+        extra[i].data = pkg_load(license_files[i], &extra[i].len);
+        if (!extra[i].data) {
+            if (i) HeapFree(GetProcessHeap(), 0, extra[0].data);
+            return 0;
+        }
+    }
+    return 2;
+}
+
 /*
  * Patch einspielen. extra: zusätzliche Dateien für den Spielordner (z. B. der Launcher), landen wie
  * dinput.dll im Manifest. confirm: Rückfrage vor dem Schreiben (NULL = ohne). 0 ok, 1 abgebrochen, 2 Fehler.

@@ -345,9 +345,9 @@ static int add_wrapper(const wchar_t *dir, struct todo *extra)
 
 static int do_install(const wchar_t *dir, int shortcut)
 {
-    struct todo extra[4];
+    struct todo extra[6];   /* Launcher, Lizenz und NOTICE, dgVoodoo2 (3) */
     wchar_t lnk[MAX_PATH];
-    int rc;
+    int rc, n;
     if (core_is_installed(dir)) {
         say(L"Removing the installed community patch first.");
         if (core_undo(dir, NULL)) return 2;
@@ -358,7 +358,9 @@ static int do_install(const wchar_t *dir, int shortcut)
         say(L"Cannot read %s.", self_path);
         return 2;
     }
-    rc = core_install(dir, extra, 1 + add_wrapper(dir, extra + 1), NULL);
+    n = 1 + core_license_files(extra + 1);
+    n += add_wrapper(dir, extra + n);
+    rc = core_install(dir, extra, n, NULL);
     if (rc) return rc;
     if (shortcut && !make_shortcut(dir, lnk)) {
         say(L"Could not create the desktop shortcut.");
