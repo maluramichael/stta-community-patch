@@ -3,6 +3,7 @@
 <!-- links:start -->
 [![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=stta-community-patch)
 [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=stta-community-patch)
+[![Join the Discord](https://malura.de/assets/badge/discord.svg)](https://malura.de/go/discord?ref=stta-community-patch)
 <!-- links:end -->
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
@@ -13,6 +14,8 @@ Goal: everything the official Nvidia patch (29 Oct 2001) fixes, plus the menu te
 This repository contains no game files. You need your own copy of the game and the official patches. What we ship is code that patches the game in memory (proxy DLL) and, later, data files we write ourselves.
 
 ## Quick start
+
+Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=stta-community-patch).
 
 1. Install the game from your CD as usual.
 2. Download `sttafix-setup-<version>.exe` from the [latest release](https://github.com/maluramichael/stta-community-patch/releases/latest) and run it.
