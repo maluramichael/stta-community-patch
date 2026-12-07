@@ -4,6 +4,7 @@
 [![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=stta-community-patch)
 [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=stta-community-patch)
 <!-- links:end -->
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 An unofficial community patch for **Starship Troopers: Terran Ascendancy** (Blue Tongue Software / Hasbro Interactive, 2000), English PC version.
 
@@ -179,7 +180,7 @@ As far as we could find, nobody has reverse engineered STTA before. Blue Tongue'
 
 ## License
 
-Our code and documentation: MIT, see [LICENSE](LICENSE). Starship Troopers and Terran Ascendancy are trademarks of their respective owners. This project is not affiliated with Blue Tongue, Hasbro, Atari or Sony Pictures.
+Our code and documentation: Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Please credit Michael Malura (malura.de) when you use this code. dgVoodoo2, which the setup includes, stays under its own license. Starship Troopers and Terran Ascendancy are trademarks of their respective owners. This project is not affiliated with Blue Tongue, Hasbro, Atari or Sony Pictures.
 
 ## More reverse engineering projects
 

@@ -55,9 +55,16 @@ Copy-Item $setup "$pkg\sttafix-setup.exe"
 Copy-Item $setup "$build\sttafix-setup-$Version.exe"
 Copy-Item $exe $pkg
 Copy-Item $dll "$pkg\data"
+# Texte fürs Paket, Lizenz und NOTICE als .txt (Apache-2.0 verlangt beide bei jeder Weitergabe).
 # Notepad unter XP: Umlaute nur sicher mit BOM, Zeilenenden CRLF
-foreach ($name in 'LIESMICH.txt', 'README.txt') {
-    $text = (Get-Content -Raw -Encoding utf8 "$root\dist\$name") -replace "`r?`n", "`r`n"
+$texts = [ordered]@{
+    'LIESMICH.txt' = "$root\dist\LIESMICH.txt"
+    'README.txt'   = "$root\dist\README.txt"
+    'LICENSE.txt'  = "$root\LICENSE"
+    'NOTICE.txt'   = "$root\NOTICE"
+}
+foreach ($name in $texts.Keys) {
+    $text = (Get-Content -Raw -Encoding utf8 $texts[$name]) -replace "`r?`n", "`r`n"
     [IO.File]::WriteAllText("$pkg\$name", $text, [Text.UTF8Encoding]::new($true))
 }
 $zip = Join-Path $build "sttafix-$Version.zip"

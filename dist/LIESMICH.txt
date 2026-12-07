@@ -87,4 +87,5 @@ Windows XP SP3 (Pentium 4, GeForce 7800 GTX) mit Nvidia-Patch, dort auch Setup, 
 und Deinstallation. Die ergänzten Menütexte gibt es nur auf Englisch.
 
 Quelltext, Analyse und Fehlermeldungen: https://github.com/maluramichael/stta-community-patch
-Lizenz: MIT
+Lizenz: Apache License 2.0, siehe LICENSE.txt und NOTICE.txt.
+Bitte nenne Michael Malura (malura.de), wenn du den Code verwendest.

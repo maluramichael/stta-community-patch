@@ -10,6 +10,7 @@ data/dinput.dll
 data/10-*.dlt     Deltas 1.0 -> Nvidia-Stand (6 Dateien)
 data/11-*.dlt     Deltas 1.1 -> Nvidia-Stand (Exe, D3D.dll)
 LIESMICH.txt, README.txt
+LICENSE.txt, NOTICE.txt   Apache-2.0 und Nennung von Michael Malura
 ```
 
 Als Zip 242 KB. Keine Original-Spieldatei liegt im Paket. Die Deltas folgen dem bsdiff-Verfahren: Der Patcher addiert Bytes auf die Originaldatei und kopiert neue Abschnitte. Bei Exe und D3D.dll ist das ein echtes Delta (1.1 -> Nvidia komprimiert rund 74 KB statt 1,8 MB). Bei den Font-Dateien ähneln sich Quelle und Ziel kaum, dort trägt das Delta fast den ganzen Inhalt, ist ohne die 1.0-Originaldatei aber nicht nutzbar.

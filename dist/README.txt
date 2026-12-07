@@ -86,4 +86,5 @@ Tested on Windows 11 with fresh installs of 1.0 and 1.1, and on Windows XP SP3
 uninstall. The restored menu texts are English only.
 
 Source, analysis and bug reports: https://github.com/maluramichael/stta-community-patch
-License: MIT
+License: Apache License 2.0, see LICENSE.txt and NOTICE.txt.
+Please credit Michael Malura (malura.de) when you use this code.
