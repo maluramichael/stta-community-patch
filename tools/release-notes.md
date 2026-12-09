@@ -1,12 +1,8 @@
-**Download `sttafix-setup-0.3.0.exe`**, run it, pick your game folder. You need your own copy of the game (CD or image); this release contains no game files.
+**Download `sttafix-setup-0.3.1.exe`**, run it, pick your game folder. You need your own copy of the game (CD or image); this release contains no game files.
 
-New in 0.3.0:
+New in 0.3.1:
 
-- The setup brings dgVoodoo2 on Windows 8, 10 and 11, so the game starts without further steps.
-- The launcher offers window, borderless and full screen, and sharp (whole-number) or smooth scaling.
-- The cursor matches the scaled picture, the mouse stays inside it while the game has the focus, and Alt+Enter is remembered.
-- The game is DPI aware, so it is no longer enlarged or blurred by Windows display scaling.
-- Intro movies are skipped by default, and `-skipintro` does the same for one start. A click now ends a running movie, like Esc and Space. The click is untested: the movies need the Indeo 5 codec, which current Windows does not ship.
-- Setup and launcher have their own icon.
+- The code is now under the Apache License 2.0, with a NOTICE that names the author and the third-party parts (dgVoodoo2, bsdiff). `LICENSE` and `NOTICE` are attached to this release.
+- The setup copies `sttafix-LICENSE.txt` and `sttafix-NOTICE.txt` into the game folder, and the uninstaller removes them again. `sttafix-0.3.1.zip` contains both texts as `LICENSE.txt` and `NOTICE.txt`.
 
-Checked on Windows 11 with a fresh 1.1 install: setup, new campaign into the first mission, uninstall restores the original files. `sttafix-0.3.0.zip` contains the command line patcher.
+Nothing else changed since 0.3.0: window modes, scaling, cursor handling and the skipped intro movies work as described there. The intro movies need the Indeo 5 codec, which current Windows does not ship, so the click-to-skip behavior is still untested.

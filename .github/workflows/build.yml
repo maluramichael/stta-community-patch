@@ -62,5 +62,5 @@ jobs:
           # nicht als if-Ausdruck zuweisen: ein Element wird zum String und @noteArgs zerlegt ihn (re-sacredgold)
           $noteArgs = @("--generate-notes")
           if (Test-Path $notes) { $noteArgs = @("--notes-file", $notes) }
-          gh release create $env:GITHUB_REF_NAME "build/$env:PROJECT-setup-$env:VERSION.exe" "build/$env:PROJECT-$env:VERSION.zip" --title "STTA Community Patch $env:VERSION" @noteArgs
+          gh release create $env:GITHUB_REF_NAME "build/$env:PROJECT-setup-$env:VERSION.exe" "build/$env:PROJECT-$env:VERSION.zip" LICENSE NOTICE --title "STTA Community Patch $env:VERSION" @noteArgs
           if ($LASTEXITCODE -ne 0) { throw "gh release create fehlgeschlagen" }
