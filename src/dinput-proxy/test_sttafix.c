@@ -52,6 +52,8 @@ static void test_display_modes(void)
     check(dgv_fit(conf, len) == FIT_INTEGER, "ausgelieferte Conf: scharf, ganzzahlig");
     check(dgv_get(conf, len, "WindowedAttributes", v, sizeof v) && strcmp(v, "borderless,fullscreensize") == 0,
           "ausgelieferte Conf: randlos");
+    check(dgv_get(conf, len, "FreeMouse", v, sizeof v) && strcmp(v, "true") == 0,
+          "ausgelieferte Conf: dgVoodoo sperrt die Maus nicht auf Spielmodusgröße");
     for (m = 0; m < 3; m++) {
         for (sharp = 0; sharp < 2; sharp++) {
             check(dgv_apply_display(conf, &len, sizeof conf, modes[m], sharp) == 0, "alle Schlüssel stehen in der Conf");

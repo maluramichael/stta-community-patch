@@ -29,6 +29,8 @@ Der Patch hat keine eigene Engine. Unter Windows 8, 10 und 11 zeichnet dgVoodoo2
 | Smooth | `ScalingMode = stretched_ar`, `ImageScaleFactor = 1`, `Resampling = bilinear` |
 | immer | `CenterAppWindow = true`, `KeepWindowAspectRatio = true`, `CaptureMouse = true`, `DisableAltEnterToToggleScreenMode = false` |
 
+`dist/dgVoodoo.conf` setzt außerdem `FreeMouse = true` (`[GeneralExt]`, der Launcher fasst den Wert nicht an): Laut Kommentar in der Conf lässt dgVoodoo die Maus dann auch bei skaliertem Bild im ganzen Fenster laufen, die Umrechnung macht die `dinput.dll`.
+
 Randlos läuft nicht über `FullscreenAttributes = fake`: Laut dgVoodoo-Doku (ReadmeGeneral) kann fake fullscreen weder zentriert noch gestreckt skalieren und fällt auf "unspecified" zurück. `dist/dgVoodoo.conf` ist die Vorgabe-Conf von 2.87.6 mit randlos und scharf, ohne Wasserzeichen, `FPSLimit = 60`.
 
 ## dinput.dll
